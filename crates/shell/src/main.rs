@@ -6,9 +6,11 @@
 mod commands;
 mod compositor;
 mod icons;
+mod launcher;
 mod panel;
 mod popover;
 mod switcher;
+mod text_input;
 mod theme_settings;
 mod tray;
 
@@ -57,6 +59,8 @@ fn main() {
             compositor::Compositor::init(cx);
             tray::Tray::init(cx);
             switcher::init(cx);
+            text_input::init(cx);
+            launcher::init(cx);
 
             let panels = Panels::default();
             for display in cx.displays() {

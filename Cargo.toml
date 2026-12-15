@@ -26,8 +26,10 @@ anyhow = "1"
 async-channel = "2"
 log = "0.4"
 lucide-static-svg = "1"
+nucleo-matcher = "0.3"
 env_logger = "0.11"
 chrono = "0.4"
+unicode-segmentation = "1"
 wayland-client = "0.31"
 wayland-protocols = { version = "0.32", features = ["client"] }
 wayland-protocols-plasma = { version = "0.3", features = ["client"] }
