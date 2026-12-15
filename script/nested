@@ -36,7 +36,11 @@ fi
 # *writes* the user's ~/.config (virtual desktops, output layouts, shortcuts,
 # recent files). Each run gets a fresh home under target/.
 nested_home="$(pwd)/target/nested-home/$compositor-$$"
-find "$(pwd)/target/nested-home" -mindepth 1 -maxdepth 1 -empty -delete 2>/dev/null || true
+# Homes of runs that were killed (no EXIT trap): their process is gone.
+for stale in "$(pwd)"/target/nested-home/*-*; do
+    [[ -d "$stale" ]] || continue
+    kill -0 "${stale##*-}" 2>/dev/null || rm -rf "$stale"
+done
 rm -rf "$nested_home"
 mkdir -p "$nested_home"/{config,data,state,cache}
 # Plasma puts ~/.config/kdedefaults (the applied global theme's defaults) on
