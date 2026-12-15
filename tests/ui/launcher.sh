@@ -1,7 +1,7 @@
 # The app launcher (crates/shell/src/launcher): desktop entries, search, launch.
 # Test entries go in the session's throwaway $XDG_DATA_HOME; the launcher
 # rescans on every open. Their names start with "0" so that they sort before
-# the system's apps when the query is empty (niri can't type a query).
+# the system's apps when the query is empty, which some steps rely on.
 apps="$XDG_DATA_HOME/applications"
 tag="zee-launcher-test-$$"
 mkdir -p "$apps/zee-test"
@@ -65,12 +65,9 @@ expect "launched: id=zee-test-one.desktop exec=$BIN/zee-dev-window --title Launc
 # The nested session's private bus has no systemd: no scope, launched anyway.
 expect 'app scope: pid=[0-9]+ none'
 expect 'launcher closed'
-[[ $COMPOSITOR == kwin ]] && expect 'focused window: title="Launched"'
+expect 'focused window: title="Launched"'
 shot 2-launched-by-click
 pkill -f -- "--app-id $tag"; sleep 0.5
-
-# The rest needs a keyboard (niri has no virtual keyboard).
-requires kwin
 
 step type-to-search
 zee_msg launcher

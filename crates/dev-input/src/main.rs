@@ -3,17 +3,18 @@
 //!
 //! - KWin: `org_kde_kwin_fake_input` (pointer + keyboard).
 //! - niri (and other wlroots-style compositors): `zwlr_virtual_pointer_v1`
-//!   (pointer only; `key` steps fail there for now).
+//!   and `zwp_virtual_keyboard_v1` (US layout; the device reports its own
+//!   modifier state, since the compositor forwards virtual keys as they are).
 //!
 //! Usage: zee-dev-input [--extent WxH] <step>...
 //!   move X Y        absolute pointer position, compositor logical coordinates
 //!   click [BUTTON]  press + release (left|right|middle, default left)
 //!   down [BUTTON]   press
 //!   up [BUTTON]     release
-//!   key CODE        press + release an evdev keycode (1 = Esc, 28 = Enter, 108 = Down); KWin only
+//!   key CODE        press + release an evdev keycode (1 = Esc, 28 = Enter, 108 = Down)
 //!   keydown CODE    press and hold (released when the device goes away: hold across
-//!   keyup CODE        other actions with `exec` in the same invocation); KWin only
-//!   type TEXT       type ASCII letters, digits, space and -./_ (US layout); KWin only
+//!   keyup CODE        other actions with `exec` in the same invocation)
+//!   type TEXT       type ASCII letters, digits, space and -./_ (US layout)
 //!   exec CMD        run `sh -c CMD` and wait for it, e.g. `zee msg …` while Alt is held
 //!   sleep MS
 //!
@@ -32,6 +33,10 @@ use wayland_client::{
     Connection, Dispatch, EventQueue, QueueHandle,
     globals::{GlobalListContents, registry_queue_init},
     protocol::{wl_pointer::ButtonState, wl_registry},
+};
+use wayland_protocols_misc::zwp_virtual_keyboard_v1::client::{
+    zwp_virtual_keyboard_manager_v1::ZwpVirtualKeyboardManagerV1,
+    zwp_virtual_keyboard_v1::ZwpVirtualKeyboardV1,
 };
 use wayland_protocols_plasma::fake_input::client::org_kde_kwin_fake_input::OrgKdeKwinFakeInput;
 use wayland_protocols_wlr::virtual_pointer::v1::client::{
@@ -63,7 +68,10 @@ macro_rules! ignore_events {
 ignore_events!(
     OrgKdeKwinFakeInput,
     ZwlrVirtualPointerManagerV1,
-    ZwlrVirtualPointerV1
+    ZwlrVirtualPointerV1,
+    ZwpVirtualKeyboardManagerV1,
+    ZwpVirtualKeyboardV1,
+    wayland_client::protocol::wl_seat::WlSeat
 );
 
 impl Dispatch<wl_registry::WlRegistry, GlobalListContents> for State {
@@ -82,9 +90,51 @@ enum Device {
     Kwin(OrgKdeKwinFakeInput),
     Wlr {
         pointer: ZwlrVirtualPointerV1,
+        keyboard: Option<ZwpVirtualKeyboardV1>,
+        /// Modifier keys held, as an xkb depressed mask.
+        modifiers: std::cell::Cell<u32>,
         extent: (u32, u32),
         start: Instant,
     },
+}
+
+/// A US keymap for the virtual keyboard; the compositor resolves the includes.
+const KEYMAP: &str = "xkb_keymap {
+    xkb_keycodes { include \"evdev+aliases(qwerty)\" };
+    xkb_types { include \"complete\" };
+    xkb_compat { include \"complete\" };
+    xkb_symbols { include \"pc+us+inet(evdev)\" };
+};
+";
+
+/// The xkb modifier mask an evdev modifier key sets (pc+us keymap).
+fn modifier_mask(code: u32) -> u32 {
+    match code {
+        42 | 54 => 1,    // Shift
+        29 | 97 => 4,    // Control (Ctrl)
+        56 | 100 => 8,   // Alt (Mod1)
+        125 | 126 => 64, // Super (Mod4)
+        _ => 0,
+    }
+}
+
+/// Hands `keymap` to the virtual keyboard through a sealed memfd-like file.
+fn set_keymap(keyboard: &ZwpVirtualKeyboardV1) -> Result<()> {
+    use std::{io::Write as _, os::fd::AsFd as _};
+    let dir = std::env::var_os("XDG_RUNTIME_DIR").context("XDG_RUNTIME_DIR is unset")?;
+    let path =
+        std::path::Path::new(&dir).join(format!("zee-dev-input-keymap-{}", std::process::id()));
+    let mut file = std::fs::File::options()
+        .read(true)
+        .write(true)
+        .create_new(true)
+        .open(&path)?;
+    std::fs::remove_file(&path)?;
+    file.write_all(KEYMAP.as_bytes())?;
+    file.write_all(&[0])?;
+    // 1 = WL_KEYBOARD_KEYMAP_FORMAT_XKB_V1
+    keyboard.keymap(1, file.as_fd(), KEYMAP.len() as u32 + 1);
+    Ok(())
 }
 
 impl Device {
@@ -128,7 +178,27 @@ impl Device {
                 input.keyboard_key(code, pressed as u32);
                 Ok(())
             }
-            Device::Wlr { .. } => bail!("key steps need org_kde_kwin_fake_input (KWin)"),
+            Device::Wlr {
+                keyboard: Some(keyboard),
+                modifiers,
+                ..
+            } => {
+                keyboard.key(self.time(), code, pressed as u32);
+                let mask = modifier_mask(code);
+                if mask != 0 {
+                    let held = if pressed {
+                        modifiers.get() | mask
+                    } else {
+                        modifiers.get() & !mask
+                    };
+                    modifiers.set(held);
+                    keyboard.modifiers(held, 0, 0, 0);
+                }
+                Ok(())
+            }
+            Device::Wlr { keyboard: None, .. } => {
+                bail!("key steps need org_kde_kwin_fake_input or zwp_virtual_keyboard_manager_v1")
+            }
         }
     }
 }
@@ -190,8 +260,21 @@ fn main() -> Result<()> {
         input.authenticate("zee-dev-input".into(), "zee test automation".into());
         Device::Kwin(input)
     } else if let Ok(manager) = globals.bind::<ZwlrVirtualPointerManagerV1, _, _>(&qh, 1..=2, ()) {
+        let keyboard = match globals.bind::<ZwpVirtualKeyboardManagerV1, _, _>(&qh, 1..=1, ()) {
+            Ok(keyboards) => {
+                let seat = globals
+                    .bind::<wayland_client::protocol::wl_seat::WlSeat, _, _>(&qh, 1..=1, ())
+                    .context("no wl_seat")?;
+                let keyboard = keyboards.create_virtual_keyboard(&seat, &qh, ());
+                set_keymap(&keyboard)?;
+                Some(keyboard)
+            }
+            Err(_) => None,
+        };
         Device::Wlr {
             pointer: manager.create_virtual_pointer(None, &qh, ()),
+            keyboard,
+            modifiers: std::cell::Cell::new(0),
             extent,
             start: Instant::now(),
         }

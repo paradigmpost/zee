@@ -8,7 +8,5 @@ step unknown-command-fails
 grep -q 'unknown command' "$dir/msg.log" || fail "no 'unknown command' error"
 
 step key-held-around-a-command
-if [[ $COMPOSITOR == kwin ]]; then
-    input keydown 56 exec "$ZEE msg ping" keyup 56
-    expect 'command: ping'
-fi
+input keydown 56 exec "$ZEE msg ping" keyup 56
+expect 'command: ping'

@@ -22,5 +22,6 @@ path = "src/window.rs"
 anyhow.workspace = true
 wayland-client.workspace = true
 wayland-protocols.workspace = true
+wayland-protocols-misc.workspace = true
 wayland-protocols-plasma.workspace = true
 wayland-protocols-wlr.workspace = true

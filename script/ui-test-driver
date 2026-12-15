@@ -6,8 +6,8 @@
 #   OUT_X[i] OUT_Y[i] OUT_W[i] OUT_H[i] OUT_ID[i]   outputs, left to right
 #   COMPOSITOR                                    kwin | niri
 #   click X Y [settle-ms]   move there, left-click, wait (default 600 ms)
-#   key CODE [settle-ms]    evdev key code; skipped on niri (no virtual keyboard)
-#   type_text TEXT          type ASCII text (KWin only; skipped on niri)
+#   key CODE [settle-ms]    press and release an evdev key code
+#   type_text TEXT          type ASCII text (US layout)
 #   input STEP...           raw zee-dev-input steps, e.g. holding a key around a command:
 #                           input keydown 56 exec "$ZEE msg …" key 15 keyup 56
 #   zee_msg COMMAND         run `zee msg COMMAND` (fails the step if it fails)
@@ -74,14 +74,8 @@ run_scenario() {
         click() { input move "$1" "$2" click sleep "${3:-600}"; }
         ZEE="$BIN/zee"
         zee_msg() { "$ZEE" msg "$1" >>"$dir/msg.log" 2>&1 || fail "zee msg $1 failed"; sleep 0.3; }
-        type_text() {
-            [[ "$COMPOSITOR" == kwin ]] || return 0
-            input type "$1" sleep 300
-        }
-        key() {
-            [[ "$COMPOSITOR" == kwin ]] || return 0
-            input key "$1" sleep "${2:-400}"
-        }
+        type_text() { input type "$1" sleep 300; }
+        key() { input key "$1" sleep "${2:-400}"; }
         step() { current="$1"; mark=$(wc -l <"$LOG"); }
         since() { tail -n +"$((mark + 1))" "$LOG"; }
         fail() { echo "FAIL $name/$current: $1" >>"$results"; failed=1; }

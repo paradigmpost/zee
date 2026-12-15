@@ -40,9 +40,16 @@ enum PopoverState {
 /// A top bar on one output.
 pub struct Panel {
     display_id: DisplayId,
+    /// The output's connector name (e.g. `DP-1`), for per-output workspaces.
+    output: Option<SharedString>,
     /// Each tray item's button bounds, recorded during prepaint: popover anchors.
     anchors: Rc<RefCell<HashMap<SharedString, Bounds<Pixels>>>>,
     popover: Option<OpenPopover>,
+    /// Whether the panel currently asks for keyboard focus: only while a
+    /// popover is open. niri gives a grabbing popup the keyboard only when
+    /// its parent surface can take focus; otherwise the panel never takes it,
+    /// so clicking the panel doesn't take focus away from the active window.
+    keyboard: bool,
     next_generation: u64,
     _item_subscriptions: Vec<Subscription>,
     _tray_subscription: Subscription,
@@ -92,10 +99,15 @@ impl Panel {
                 });
                 let compositor_subscription =
                     cx.observe(&Compositor::global(cx), |_, _, cx| cx.notify());
+                let output = cx
+                    .find_display(display_id)
+                    .and_then(|display| display.name());
                 let mut this = Self {
                     display_id,
+                    output,
                     anchors: Rc::default(),
                     popover: None,
+                    keyboard: false,
                     next_generation: 0,
                     _item_subscriptions: Vec::new(),
                     _tray_subscription: tray_subscription,
@@ -158,6 +170,10 @@ impl Panel {
         let Some(bounds) = self.anchors.borrow().get(&id).copied() else {
             return;
         };
+        if !self.keyboard {
+            window.set_keyboard_interactivity(KeyboardInteractivity::OnDemand);
+            self.keyboard = true;
+        }
         let generation = self.next_generation;
         self.next_generation += 1;
         let display = self.display_id;
@@ -288,7 +304,7 @@ impl Panel {
                     }
                 }),
             )
-            .child(window_list::button(open, cx))
+            .child(window_list::button(open, self.popover.is_some(), cx))
             .child(self.record_anchor(window_list::ID.into()))
     }
 
@@ -312,12 +328,12 @@ impl Panel {
     /// starting at the panel's left padding.
     fn render_workspaces(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let colors = cx.theme().colors();
-        // KWin's virtual desktops span all outputs. Per-output workspaces
-        // (niri) will need this panel's connector name here.
+        // This output's workspaces (niri), plus any that span all outputs
+        // (KWin's virtual desktops).
         let workspaces: Vec<_> = Compositor::global(cx)
             .read(cx)
             .snapshot()
-            .workspaces_on(None)
+            .workspaces_on(self.output.as_deref())
             .into_iter()
             .cloned()
             .collect();
@@ -353,7 +369,11 @@ impl Panel {
 }
 
 impl Render for Panel {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if self.keyboard && self.popover.is_none() {
+            window.set_keyboard_interactivity(KeyboardInteractivity::None);
+            self.keyboard = false;
+        }
         let colors = cx.theme().colors();
         let clock = chrono::Local::now()
             .format("%a %b %-d  %H:%M:%S")

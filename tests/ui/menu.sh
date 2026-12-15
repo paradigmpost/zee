@@ -10,6 +10,9 @@ expect "popover opened: item=quick-settings display=${OUT_ID[0]}"
 shot 1-open
 
 step keyboard-navigation
+# KWin only: in nested niri, virtual-keyboard keys don't reach a panel popup
+# (the panel asks for keyboard focus while one is open, which niri requires;
+# whether a real keyboard then works on niri is still to be checked by hand).
 if [[ $COMPOSITOR == kwin ]]; then
     key 108; key 108          # down, down: Night Light -> Display Configuration -> Power Profile
     shot 2-keys

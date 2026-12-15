@@ -1,6 +1,7 @@
 # The window list: the panel's dropdown of open windows (window_list.rs).
-# KWin only until the niri backend reports windows (Phase 3).
-requires kwin
+# On niri, keyboard steps inside the popup are left out (see menu.sh), and so
+# are minimizing and adding desktops (KWin-specific).
+kwin() { [[ $COMPOSITOR == kwin ]]; }
 kdesktops() { qdbus6 org.kde.KWin /VirtualDesktopManager "org.kde.KWin.VirtualDesktopManager.$@" >/dev/null; }
 # Runs a line of KWin script (JavaScript) in the nested KWin.
 kwin_script() {
@@ -13,7 +14,8 @@ kwin_script() {
 # Layout (panel.rs): workspace buttons (24 px, 2 px apart) from x=8, then
 # 12 px, then the window list's button; the list opens below it, left edges
 # aligned, rows 20 px apart from y=49.
-workspaces=1
+# niri starts with two: the first and an empty one after it.
+if kwin; then workspaces=1; else workspaces=2; fi
 list_left() { echo $(( OUT_X[0] + 8 + workspaces * 26 - 2 + 12 )); }
 open_list() { click $(( $(list_left) + 20 )) 16; }
 row() { click $(( $(list_left) + 40 )) $(( 49 + $1 * 20 )); }
@@ -50,19 +52,25 @@ open_list
 expect 'window list: entries=\["Alpha", "Gamma", "Beta"\]'
 
 step choose-by-keyboard
-# The first row (the focused window) starts selected.
-key 108; key 108              # down, down: Alpha -> Gamma -> Beta
-shot 3-keys
-key 28                        # enter
+if kwin; then
+    # The first row (the focused window) starts selected.
+    key 108; key 108          # down, down: Alpha -> Gamma -> Beta
+    shot 3-keys
+    key 28                    # enter
+else
+    row 2
+fi
 expect 'window list: chose title="Beta"'
 expect 'focused window: title="Beta"'
 expect 'popover closed: item=window-list'
 
-step escape
-open_list
-key 1
-expect 'popover closed: item=window-list'
-reject 'window list: chose'
+if kwin; then
+    step escape
+    open_list
+    key 1
+    expect 'popover closed: item=window-list'
+    reject 'window list: chose'
+fi
 
 step button-toggles
 open_list
@@ -79,7 +87,7 @@ expect 'popover opened: item=quick-settings'
 open_list
 expect 'popover closed: item=quick-settings'
 expect 'popover opened: item=window-list'
-key 1
+open_list
 expect 'popover closed: item=window-list'
 
 step updates-while-open
@@ -92,6 +100,26 @@ shot 4-gamma-gone
 # is still open, a click on the desktop closes it.
 click $(( OUT_X[0] + OUT_W[0] / 2 )) $(( OUT_H[0] / 2 ))
 expect 'popover closed: item=window-list'
+
+if ! kwin; then
+    step other-workspace
+    click $(( OUT_X[0] + 8 + 12 + 26 )) 16      # the empty second workspace
+    expect 'workspace: id=.* position=1 active=true'
+    window Remote
+    expect 'focused window: title="Remote"'
+    workspaces=3                                # niri adds a new empty one
+    click $(( OUT_X[0] + 8 + 12 )) 16           # back to the first
+    expect 'workspace: id=.* position=0 active=true'
+    step choose-on-other-workspace
+    open_list
+    expect 'window list: entries=\["Beta", "Remote", "Alpha"\]'
+    shot 6-other-workspace
+    row_of Remote
+    expect 'window list: chose title="Remote"'
+    expect 'focused window: title="Remote"'
+    expect 'workspace: id=.* position=1 active=true'
+    return 0 2>/dev/null || exit 0
+fi
 
 step minimized
 kwin_script 'workspace.windowList().filter(w => w.caption == "Alpha").forEach(w => w.minimized = true);'

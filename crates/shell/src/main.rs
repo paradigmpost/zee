@@ -96,17 +96,18 @@ impl Panels {
                     cx.displays()
                         .into_iter()
                         .find(|display| display.id() == id)
-                        .map(|display| display.bounds())
+                        .map(|display| (display.bounds(), display.name()))
                 });
                 // Stable format: script/ui-test parses it.
-                if let Some(b) = bounds {
+                if let Some((b, name)) = bounds {
                     log::info!(
-                        "panel ready: display={} x={} y={} w={} h={}",
+                        "panel ready: display={} x={} y={} w={} h={} output={}",
                         u64::from(id),
                         f32::from(b.origin.x),
                         f32::from(b.origin.y),
                         f32::from(b.size.width),
                         f32::from(b.size.height),
+                        name.as_deref().unwrap_or("?"),
                     );
                 }
                 // The display may have gone away while the window was opening.

@@ -23,6 +23,8 @@ pub const ID: &str = "window-list";
 
 /// Widest a title gets, in the button and in the list, before truncating.
 const MAX_TITLE_WIDTH: f32 = 420.;
+/// The list's width at least; see `Render for WindowList`.
+const MIN_WIDTH: f32 = 340.;
 
 /// One row of the list.
 #[derive(Clone, Debug, PartialEq)]
@@ -80,11 +82,19 @@ fn entries(snapshot: &Snapshot) -> Vec<Entry> {
 }
 
 /// The panel button: the focused window's title and a chevron.
-pub fn button(open: bool, cx: &App) -> impl IntoElement + use<> {
-    let focused_title = Compositor::global(cx)
-        .read(cx)
-        .snapshot()
+///
+/// While one of the panel's popovers is open, the panel holds the keyboard
+/// and the compositor reports no focused window (niri); the button keeps
+/// showing the window that had focus, the most recently focused one.
+pub fn button(open: bool, popover_open: bool, cx: &App) -> impl IntoElement + use<> {
+    let snapshot = Compositor::global(cx).read(cx).snapshot();
+    let focused_title = snapshot
         .focused_window()
+        .or_else(|| {
+            popover_open
+                .then(|| snapshot.windows_by_recency().next())
+                .flatten()
+        })
         .filter(|window| !window.skip_taskbar)
         .map(|window| window.title.clone())
         .filter(|title| !title.is_empty());
@@ -231,7 +241,10 @@ impl Focusable for WindowList {
 
 impl Render for WindowList {
     fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
-        self.menu.clone()
+        // Popovers fit their content's height but can't grow wider than they
+        // open (plans/0000 §3.6), so give rows room for an app id and a
+        // workspace note; long titles truncate.
+        div().min_w(px(MIN_WIDTH)).child(self.menu.clone())
     }
 }
 

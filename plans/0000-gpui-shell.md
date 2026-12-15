@@ -70,6 +70,9 @@ Names are provisional; split further only when a crate gets unwieldy.
     | gpui#301 "Preserve requested Wayland layer-shell dimensions" | cherry-picked (merged upstream 2026-12-10, after `72729192`) | Per-axis layer-surface sizes: 0 = compositor decides. Lets the panel request width 0 instead of computing it |
     | "Use xdg-output logical geometry for Wayland displays" | ours, based on zed#58106 (stale, and divides by the scale twice) | Display bounds under fractional scaling and rotated outputs. Unit-tested |
     | "Give popup positioners the window geometry size on resize" | ours | A popup with a client inset (shadow margin) grew by twice the inset on every resize. Unit-tested |
+    | "Add PlatformDisplay::name" | ours | Exposes the `wl_output` name (connector, e.g. `DP-1`), so a panel can match its output to the compositor's per-output workspaces (niri) |
+    | "Add Window::set_keyboard_interactivity" | ours | Changes a layer surface's keyboard mode after creation. niri only gives a grabbing popup the keyboard if its parent can take focus, so the panel asks for it while a popover is open |
+    | "Apply popup resizes requested before the first configure" | ours | GPUI lays a window out before the first configure; a content-sized popup's resize from that pass was dropped, so on niri popups kept their initial size |
 
     **Zed patch stack** (same rule):
 
@@ -205,7 +208,7 @@ Your real session is KWin Wayland (`wayland-1`) with XWayland on `:0`. The GPU c
 - **Screenshots (solved in Phase 0):** inside a nested session, run the capture tool as a child of that session, so it talks to the nested compositor's D-Bus/socket:
   - KWin: `spectacle -b -n -f -o out.png` captures every nested output in one image. KWin authorizes Spectacle for its screenshot API.
   - niri: `niri msg action screenshot-screen`, with `screenshot-path` set in a throwaway `-c` config.
-- **Input (solved in Phase 0):** `zee-dev-input` (`crates/dev-input`) clicks, moves and presses keys from scripts. KWin: `org_kde_kwin_fake_input` (pointer + keys). niri: `zwlr_virtual_pointer_v1` (pointer only). With screenshots, this makes popup and menu behavior testable without a person at the mouse.
+- **Input (solved in Phase 0):** `zee-dev-input` (`crates/dev-input`) clicks, moves and presses keys from scripts. KWin: `org_kde_kwin_fake_input` (pointer + keys). niri: `zwlr_virtual_pointer_v1` and `zwp_virtual_keyboard_v1` (US keymap). Limits of niri 26.04's virtual keyboard (older smithay): keys don't reach a panel popup, and a held virtual modifier isn't seen by a surface focused later (Alt-Tab's held-Alt steps); those steps are KWin-only. With screenshots, this makes popup and menu behavior testable without a person at the mouse.
 - **UI tests (Phase 1):** `script/ui-test [kwin|niri|all] [scenario…]` runs each `tests/ui/<name>.sh` against a fresh zee in a nested session: KWin with 2 outputs at 1280×720, scale 1.25; niri with 1 output at scale 1. Scenarios click and type through `zee-dev-input` and **assert on zee's log** (`expect`/`reject` per `step`). zee logs stable lines for this: `panel ready: display=… x= y= w= h=` and `menu opened/closed: display=…`. The run fails on a missed expectation, a panic, a Wayland protocol error, or zee exiting. Screenshots land in `target/ui-test/<compositor>/<scenario>/` for a person (or agent) to look at; they're at physical size, 1.25× on KWin. The API is in `script/ui-test-driver`'s header. Run it before committing UI changes.
 - **Parallel runs (several worktrees or agents at once) are fine:** each nested KWin gets its own socket (`zee-kwin-<pid>`), niri picks a free `wayland-N`, and each session has its own D-Bus bus and throwaway home. There are no X display numbers involved. Each worktree has its own `target/`, so its first build compiles everything (several minutes); later ones are incremental. Several nested sessions plus builds load the machine, so a timing-sensitive step that fails once should be rerun before you chase it.
 - **Headless runs (agent/CI):** `kwin_wayland --virtual` needs no display at all. Not needed so far, since the nested windows work; revisit for CI.
@@ -266,7 +269,7 @@ A KWin-only nicety is allowed if it's behind a capability flag, degrades cleanly
 | Layer-shell panel, Zed theme, IBM Plex Sans, Zed icons | ✅ | ✅ |
 | One panel per output, on the right output | ✅ | ✅ (one output) |
 | Zed `ContextMenu` in a native `xdg_popup` anchored under the panel button | ✅ | ✅ |
-| Keyboard navigation in the popup (grab gives focus) | ✅ | not tested (no key injection on niri yet) |
+| Keyboard navigation in the popup (grab gives focus) | ✅ | the panel takes focus while a popover is open, as niri requires; virtual keys don't reach the popup in nested niri, so **check with a real keyboard** |
 | Esc closes | ✅ | not tested |
 | Outside click closes (compositor `popup_done`) | ✅ | ✅ |
 | Entry click runs its handler and closes | ✅ | ✅ |
@@ -316,9 +319,13 @@ Also confirmed: Zed's `[patch.crates-io]` entries for `calloop`, `async-process`
     - KWin: free Alt+Tab and Alt+Shift+Tab from TabBox in the zee session's `kglobalshortcutsrc` (`[kwin]` `Walk Through Windows` and `Walk Through Windows (Reverse)` set to `none`), then bind them to zee. Either a KWin script (`registerShortcut("zee: Switch Windows", "…", "Alt+Tab", () => callDBus("io.github.paradigmpost.Zee", "/io/github/paradigmpost/Zee", "io.github.paradigmpost.Zee1", "Run", "switcher-next"))`, no process per press), or a command shortcut (System Settings → Shortcuts → Add Command: `zee msg switcher-next`).
     - niri: `binds { Alt+Tab { spawn "zee" "msg" "switcher-next"; } Alt+Shift+Tab { spawn "zee" "msg" "switcher-previous"; } }` (replacing any `Alt+Tab` bind niri's own config has).
 
-**Phase 3: niri backend**
-- Implement `NiriBackend` windows and workspaces from niri's IPC event stream (Night Light already works through `wlr-gamma-control`).
-- Fix any portability leaks found. The guardrail should mean there are few. Turn the UI tests that say `requires kwin` on for niri.
+**Phase 3: niri backend** (done 2026-12-15, except checks on a real niri)
+- `crates/backend-niri/src/ipc.rs`: windows and workspaces from niri's IPC (`niri-ipc` 26.4, matching niri 26.04; unknown events are skipped). The event stream feeds `niri_ipc::state::EventStreamState`; after each event the backend reports what changed in zee's model. New windows arrive ordered by niri's focus timestamps, so zee's focus history starts out right. Actions (`FocusWindow`, `FocusWorkspace` by id) go over a short connection each, off the UI thread. If the IPC is missing, Night Light still works.
+- Per-output workspaces: each panel knows its output's connector name (GPUI fork: `PlatformDisplay::name`) and shows that output's workspaces.
+- Portability leaks found and fixed: popover keyboard focus (the panel asks for focus while a popover is open), popover sizing on niri (GPUI fork), and the window-list button showing "Windows" while niri reports no focused window during a popover.
+- Every UI scenario runs on niri. KWin-only steps: minimizing, virtual desktops via D-Bus, held-Alt switcher steps and popup keyboard steps (virtual-keyboard limits, §3.7).
+- **To check on a real niri (TTY):** gamma Night Light; keyboard navigation in panel popovers; holding Alt in the switcher.
+- Popover width: content is laid out within the popup's current width, so a popover grows only to its content's minimum width (the window list sets one). Measuring natural width needs an unconstrained layout pass; later.
 
 **Phase 4: Lock screen, OSDs, notifications, polish**
 - **Lock screen, per compositor** (decided 2026-12-14, after the Phase 0 finding that KWin 6.8 doesn't offer `ext-session-lock-v1`):
