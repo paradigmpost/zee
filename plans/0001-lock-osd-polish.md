@@ -88,8 +88,8 @@ Left for later (with `0500` settings):
 
 ## 6. Settings and polish
 
-- Settings for theme and density, plus what `0500-settings.md` collects.
-- Typography: IBM Plex Sans looks poor at large sizes (user feedback, 2026-12-15); try other weights or sizes, or a different large-text face, without changing the system fonts used elsewhere.
+- ~~Settings for theme and density.~~ Moved to `0500-settings.md` (2026-12-15): they need its settings store and UI, and nothing in 0001 waits on them.
+- Typography: IBM Plex Sans looks poor at large sizes (user feedback, 2026-12-15); try other weights or sizes, or a different large-text face, without changing the system fonts used elsewhere. The only large text so far is the lock screen clock (88 px, Plex Sans Light). Compared 2026-12-15, rendered with Qt: Plex Sans Light, ExtraLight, Thin, Regular and Condensed Light; Plex Mono Light; Lilex Light; Plex Serif Light. **Waiting on the user's pick**; changing it is one line in `LockScreenUi.qml` (a `Tokens` entry if the GPUI side gets large text too).
 - Check with a real niri (TTY): gamma Night Light, keyboard navigation in panel popovers, holding Alt in the switcher (0000 Phase 3).
 - ~~`tests/ui/night-light.sh` on KWin depends on the time of day.~~ Fixed 2026-12-15: the test sets the nested kwinrc's `NightColor` `Mode=Constant` ("always on"), so the target is the night temperature at any hour.
-- Window-list check mark on niri: while a popover is open niri reports no focused window, so no row is marked (the button already falls back to the most recently focused window).
+- ~~Window-list check mark on niri.~~ Fixed 2026-12-15: with no focused window, the list checks the one the button shows, the most recently focused.

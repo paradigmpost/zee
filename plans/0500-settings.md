@@ -1,6 +1,10 @@
 # 0500 — Settings
 
-Status: **later.** A list of things to make configurable once a settings system exists (`0001` §6 already mentions settings for theme and density). The defaults below are what ships today.
+Status: **later.** A list of things to make configurable once a settings system exists (`0001` §6 handed over theme and density, 2026-12-15). The defaults below are what ships today.
+
+## Appearance (from `0001` §6)
+- Theme: Zed's One Dark today (`theme_export.rs` exports its tokens to the Plasma theme and lock screen, so a change re-runs that export). Light, and other Zed themes.
+- Density: Zed's UI density (compact, default, comfortable) for the panel, popovers and launcher.
 
 ## Alt-Tab (`switcher.rs`)
 - Which windows: all workspaces (default) or only the current one; per output or all outputs.
