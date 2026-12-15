@@ -13,7 +13,7 @@ use ui::prelude::*;
 use zee_core::Request;
 
 use crate::{
-    compositor::Compositor,
+    compositor::{Compositor, FocusReturn},
     popover::{self, PopoverContent},
     tray::{Tray, TrayItemHandle},
     window_list,
@@ -50,6 +50,9 @@ pub struct Panel {
     /// its parent surface can take focus; otherwise the panel never takes it,
     /// so clicking the panel doesn't take focus away from the active window.
     keyboard: bool,
+    /// The window to give focus back to once the panel lets go of the
+    /// keyboard, noted when it took it.
+    focus_return: Option<FocusReturn>,
     next_generation: u64,
     _item_subscriptions: Vec<Subscription>,
     _tray_subscription: Subscription,
@@ -108,6 +111,7 @@ impl Panel {
                     anchors: Rc::default(),
                     popover: None,
                     keyboard: false,
+                    focus_return: None,
                     next_generation: 0,
                     _item_subscriptions: Vec::new(),
                     _tray_subscription: tray_subscription,
@@ -171,6 +175,7 @@ impl Panel {
             return;
         };
         if !self.keyboard {
+            self.focus_return = Compositor::global(cx).read(cx).focus_to_return();
             window.set_keyboard_interactivity(KeyboardInteractivity::OnDemand);
             self.keyboard = true;
         }
@@ -373,6 +378,9 @@ impl Render for Panel {
         if self.keyboard && self.popover.is_none() {
             window.set_keyboard_interactivity(KeyboardInteractivity::None);
             self.keyboard = false;
+            if let Some(focus) = self.focus_return.take() {
+                focus.give_back(cx);
+            }
         }
         let colors = cx.theme().colors();
         let clock = chrono::Local::now()

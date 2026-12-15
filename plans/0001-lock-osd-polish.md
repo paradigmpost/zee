@@ -40,4 +40,5 @@ Lock, log out, suspend, reboot, power off. KWin session: through ksmserver/login
 - Settings for theme and density, plus what `0500-settings.md` collects.
 - Typography: IBM Plex Sans looks poor at large sizes (user feedback, 2026-12-15); try other weights or sizes, or a different large-text face, without changing the system fonts used elsewhere.
 - Check with a real niri (TTY): gamma Night Light, keyboard navigation in panel popovers, holding Alt in the switcher (0000 Phase 3).
+- `tests/ui/night-light.sh` on KWin depends on the time of day: it expects `target=4500K`, but in the daytime nested KWin reports 6500K (failed 2026-12-15 at 14:28, before and after that day's changes; passed the night before). Pin the nested KWin's Night Light to a constant mode, or accept either target.
 - Window-list check mark on niri: while a popover is open niri reports no focused window, so no row is marked (the button already falls back to the most recently focused window).

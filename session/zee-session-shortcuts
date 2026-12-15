@@ -10,6 +10,13 @@
 #            Alt+Shift+Tab from them to zee's switcher. KWin keeps Meta+Tab.
 #   restore  give the keys back exactly as saved and unload the script.
 #
+# Both also handle KWin's own overviews, which don't fit a zee session (the
+# wallpaper is a layer surface they move around, and zee will have its own,
+# 0003): `take` unloads the Overview (Meta+W, the top-left corner) and Window
+# View effects for the running KWin only, and `restore` loads them back. KWin
+# loads its effects from its config at every start, so nothing is changed for
+# later logins.
+#
 # zee.service runs `take` after zee starts and `restore` after it stops. If a
 # zee session ends without that (a crash, power loss), the next normal Plasma
 # login runs `restore` before plasmashell starts (plasmashell-zee.conf).
@@ -18,6 +25,7 @@ set -u
 
 STATE="${XDG_STATE_HOME:-$HOME/.local/state}/zee"
 SAVED="$STATE/kwin-shortcuts.saved"
+UNLOADED="$STATE/kwin-effects.unloaded"
 SCRIPT="${XDG_DATA_HOME:-$HOME/.local/share}/zee/zee-shortcuts.js"
 PLUGIN=zee-shortcuts
 
@@ -27,8 +35,11 @@ ALT_SHIFT_TAB=184549377  # Alt+Shift+Tab (Alt+Backtab)
 
 KWIN_ACTIONS="Walk Through Windows|Walk Through Windows (Reverse)"
 
+EFFECTS="overview windowview"
+
 kglobalaccel() { busctl --user call org.kde.kglobalaccel /kglobalaccel org.kde.KGlobalAccel "$@"; }
 kwin_scripting() { busctl --user call org.kde.KWin /Scripting org.kde.kwin.Scripting "$@"; }
+kwin_effects() { busctl --user call org.kde.KWin /Effects org.kde.kwin.Effects "$@"; }
 
 # Keys of KWin action $2 (friendly name $3), as busctl prints a(ai) without the
 # signature, e.g. "2 4 150994945 0 0 0 4 285212673 0 0 0".
@@ -74,6 +85,11 @@ take() {
     done <"$SAVED"
     set_keys zee-switcher-next "zee: Next window" "1 4 $ALT_TAB 0 0 0"
     set_keys zee-switcher-previous "zee: Previous window" "1 4 $ALT_SHIFT_TAB 0 0 0"
+    for effect in $EFFECTS; do
+        if [ "$(kwin_effects isEffectLoaded s "$effect")" = "b true" ]; then
+            kwin_effects unloadEffect s "$effect" >/dev/null && echo "$effect" >>"$UNLOADED"
+        fi
+    done
 }
 
 restore() {
@@ -86,6 +102,13 @@ restore() {
             set_keys "$action" "$action" "$keys" || ok=0
         done <"$SAVED"
         [ "$ok" = 1 ] && rm -f "$SAVED"
+    fi
+    if [ -s "$UNLOADED" ]; then
+        ok=1
+        for effect in $(sort -u "$UNLOADED"); do
+            kwin_effects loadEffect s "$effect" >/dev/null 2>&1 || ok=0
+        done
+        [ "$ok" = 1 ] && rm -f "$UNLOADED"
     fi
     if [ "$(kwin_scripting isScriptLoaded s "$PLUGIN" 2>/dev/null)" = "b true" ]; then
         kwin_scripting unloadScript s "$PLUGIN" >/dev/null

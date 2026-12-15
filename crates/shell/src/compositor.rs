@@ -1,10 +1,10 @@
 //! The shell's view of the compositor: a [`Snapshot`] kept current from the
 //! backend's events, as an app-wide entity panels observe.
 
-use std::sync::Arc;
+use std::{sync::Arc, time::Duration};
 
 use gpui::{App, AppContext as _, Entity, Global};
-use zee_core::{CompositorBackend, Event, Request, Snapshot};
+use zee_core::{CompositorBackend, Event, Request, Snapshot, WindowId, WorkspaceId};
 
 pub struct Compositor {
     snapshot: Snapshot,
@@ -66,6 +66,24 @@ impl Compositor {
         &self.snapshot
     }
 
+    /// Notes the focused window, before zee takes the keyboard from it.
+    pub fn focus_to_return(&self) -> Option<FocusReturn> {
+        let window = self.snapshot.focused_window()?;
+        Some(FocusReturn {
+            window: window.id,
+            workspaces: self.active_workspaces(),
+        })
+    }
+
+    fn active_workspaces(&self) -> Vec<WorkspaceId> {
+        self.snapshot
+            .workspaces
+            .values()
+            .filter(|ws| ws.active)
+            .map(|ws| ws.id.clone())
+            .collect()
+    }
+
     pub fn request(&self, request: Request) {
         let Some(backend) = &self.backend else {
             return;
@@ -121,5 +139,46 @@ impl Compositor {
             Event::WorkspaceRemoved(id) => log::info!("workspace removed: id={id}"),
             Event::WindowChanged(_) | Event::WindowRemoved(_) | Event::NightLightChanged(_) => {}
         }
+    }
+}
+
+/// The window that had focus before zee took the keyboard (a panel popover).
+///
+/// When a layer surface stops taking the keyboard without closing, KWin
+/// focuses no window, as if the shell were just another app. Handing focus
+/// back makes the panel feel like part of the desktop.
+pub struct FocusReturn {
+    window: WindowId,
+    workspaces: Vec<WorkspaceId>,
+}
+
+/// How long the compositor gets to report a focus change of its own, e.g. a
+/// click on another window that also closed the popover.
+const FOCUS_RETURN_DELAY: Duration = Duration::from_millis(150);
+
+impl FocusReturn {
+    /// Focuses the window again, unless by then something else has focus, the
+    /// active workspace changed, or the window is gone or minimized.
+    pub fn give_back(self, cx: &mut App) {
+        cx.spawn(async move |cx| {
+            cx.background_executor().timer(FOCUS_RETURN_DELAY).await;
+            cx.update(|cx| {
+                let compositor = Compositor::global(cx);
+                let compositor = compositor.read(cx);
+                let snapshot = compositor.snapshot();
+                let still_there = snapshot
+                    .windows
+                    .get(&self.window)
+                    .is_some_and(|window| !window.minimized);
+                if snapshot.focused_window().is_none()
+                    && still_there
+                    && compositor.active_workspaces() == self.workspaces
+                {
+                    log::info!("focus returned: window={}", self.window.0);
+                    compositor.request(Request::FocusWindow(self.window));
+                }
+            })
+        })
+        .detach();
     }
 }

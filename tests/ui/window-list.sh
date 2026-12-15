@@ -70,6 +70,10 @@ if kwin; then
     key 1
     expect 'popover closed: item=window-list'
     reject 'window list: chose'
+    # KWin focuses no window when the panel lets go of the keyboard; zee
+    # gives focus back to the window that had it (compositor.rs FocusReturn).
+    expect 'focus returned: window='
+    expect 'focused window: title="Beta"'
 fi
 
 step button-toggles
