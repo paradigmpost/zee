@@ -1,7 +1,9 @@
 [Desktop Entry]
 Type=Application
 Exec=@BINDIR@/zee-session
-TryExec=@BINDIR@/zee-session
+# Not zee-session in ~/.local/bin: the greeter runs as its own user and cannot read a
+# private home, so it would hide the entry. zee-session runs this program.
+TryExec=/usr/bin/startplasma-wayland
 DesktopNames=KDE
 Name=Plasma (zee)
 Comment=Plasma services with zee as the shell
