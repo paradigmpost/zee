@@ -3,16 +3,16 @@
 Status: **next.** Moved out of `0000-gpui-shell.md` on 2026-12-15. Phases 0–3 of 0000 are done.
 Related: `0300-notifications.md` (notifications: core done 2026-12-15), `0500-settings.md`, `0100-system-tray.md` §4 (shared service state for OSDs and tray).
 
-Order: the first-login check of the zee session (0000 Phase 1) comes first, because everything here is most useful once zee is the shell day to day. Then 1 → 2, while 3, 5 and 6 can go in any order. §4 is done.
+Order (2026-12-15): the first login of the zee session is done (0000 Phase 1). `0003` §1 (title bars hidden when maximized) goes first, then 1 → 2. §2 ships together with `0003` §2's Zed look, in one look-and-feel package. 3, 5 and 6 can go in any order. §4 is done.
 
 ## 1. Theme-token export (prerequisite for 2)
 
-Zed theme → a flat token file (colors, radii, spacing, fonts) that non-GPUI parts read: the KWin QML lock screen, the QML overview (`0003`), niri's config (focus ring, borders), and the unaccepted QML Alt-Tab (`0400`). Generate it from the same theme zee renders with, so they can't drift. Format: JSON plus a QML singleton generated from it.
+Zed theme → a flat token file (colors, radii, spacing, fonts) that non-GPUI parts read: the KWin QML lock screen, the KDE color scheme and KWin decoration (`0003` §2), the QML overview (`0800`), niri's config (focus ring, borders), and the unaccepted QML Alt-Tab (`0400`). Generate it from the same theme zee renders with, so they can't drift. Format: JSON plus a QML singleton generated from it.
 
 ## 2. Lock screen, per compositor
 
 Decided 2026-12-14, after Phase 0 found that KWin 6.8 doesn't offer `ext-session-lock-v1`:
-- **KWin:** a **QML lock screen** for KWin's own locker (`kscreenlocker`), shipped as the lock-screen part of a Plasma look-and-feel package (`contents/lockscreen/LockScreen.qml`), themed from the token export. KWin keeps the locking, authentication (PAM) and multi-monitor coverage; we only supply the visuals.
+- **KWin:** a **QML lock screen** for KWin's own locker (`kscreenlocker`), shipped as the lock-screen part of a Plasma look-and-feel package (`contents/lockscreen/LockScreen.qml`), the same package as `0003` §2's color scheme and decoration, themed from the token export. KWin keeps the locking, authentication (PAM) and multi-monitor coverage; we only supply the visuals.
 - **niri:** GPUI on `ext-session-lock-v1`. Patch it into our GPUI fork and try to get it merged upstream (`0002`). Authentication via PAM is on us here.
 - Keep the two looking alike: same layout, same tokens. The lock screen is a per-compositor plug-in point, like the overview.
 

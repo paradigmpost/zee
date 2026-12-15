@@ -15,3 +15,6 @@ Status: **later.** A list of things to make configurable once a settings system 
 ## Launcher (`launcher/`)
 - Launch history: whether to keep it, persisting it across restarts (in memory only today), how much it affects ranking (up to 30% today), and clearing it.
 - Whether the launcher closes when it loses keyboard focus (default: yes).
+
+## Title bars (`0003` §1)
+- Hide KWin title bars on maximized windows in zee sessions (default: on). Stored in the zee KWin script's own `kwinrc` section, so normal Plasma never sees it.

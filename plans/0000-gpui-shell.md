@@ -5,7 +5,7 @@ Written: 2026-12-14
 Follow-on plans:
 - [`0001`](0001-lock-osd-polish.md) lock screen/OSDs/desktop/polish (next),
 - [`0002`](0002-upstreaming.md) upstreaming,
-- [`0003`](0003-overview-animations.md) overview/animations,
+- [`0003`](0003-title-bars.md) title bars: hidden when maximized, then a Zed look for KWin and GTK,
 - [`0004`](0004-shell-leftovers.md) small leftovers (activation tokens, closing windows, CI, accessibility),
 - [`0100`](0100-system-tray.md) tray,
 - [`0200`](0200-extra-tray-applets.md) more applets,
@@ -14,7 +14,7 @@ Follow-on plans:
 - [`0500`](0500-settings.md) settings,
 - [`0600`](0600-popover-sizing.md) popover sizing,
 - [`0700`](0700-multi-monitor.md) several monitors on real hardware,
-- [`0800`](0800-title-bars.md) title bars
+- [`0800`](0800-overview-animations.md) overview/animations (not planned for now)
 
 ## 1. What we're building
 
@@ -22,7 +22,7 @@ A Wayland desktop shell (panel, launcher, notifications, lock screen, OSDs) buil
 
 - **First target compositor: KWin** (Plasma 6). We replace `plasmashell` and keep KWin.
 - **Second target: niri.** It isn't built yet, but it must stay reachable. Every design decision is checked against it (see §4).
-- **Deferred:** the overview / Exposé / Activities-style window spread and custom window animations (`0003`).
+- **Deferred:** the overview / Exposé / Activities-style window spread and custom window animations (`0800`).
 
 ## 2. Non-goals (for now)
 
@@ -148,7 +148,7 @@ Use protocols both compositors share when possible; use a compositor-specific AP
 | Workspaces | ext-workspace-v1 | plasma virtual-desktop protocol / D-Bus | niri IPC |
 | Lock | ext-session-lock-v1 | — | — |
 | Idle | ext-idle-notify-v1 | — | — |
-| Window thumbnails | (deferred, `0003`) | KDE screencast + PipeWire | — |
+| Window thumbnails | (deferred, `0800`) | KDE screencast + PipeWire | — |
 
 **Verified 2026-12-14 (Phase 0).** Globals advertised to an ordinary, unsandboxed client (`wl-paste`) on KWin 6.8.3 (the live session) and niri 26.04 (nested, winit backend):
 
@@ -320,7 +320,7 @@ Also confirmed: Zed's `[patch.crates-io]` entries for `calloop`, `async-process`
     - **First real login (2026-12-15)** found these bugs, now fixed:
       - SDDM's greeter runs as the `sddm` user. It can't read a private home directory, so `TryExec` names `startplasma-wayland`, not `zee-session`.
       - plasmashell is the one that tells KSplash the "desktop" stage is done. Without it the splash stayed up until its timeout. zee now sends that stage after its first panel is ready (`splash.rs`), with `NoAutoStart` so it never starts a splash itself.
-      - KWin's Overview and Window View moved zee's wallpaper around (it's a layer surface, not a Plasma desktop window). `zee-session-shortcuts` unloads both effects for the running KWin and loads them back on `restore`. zee's own overview is `0003`.
+      - KWin's Overview and Window View moved zee's wallpaper around (it's a layer surface, not a Plasma desktop window). `zee-session-shortcuts` unloads both effects for the running KWin and loads them back on `restore`. zee's own overview is `0800`.
       - After a panel popover closed, KWin focused no window, so the panel showed "Windows" and typing went nowhere. The panel now gives focus back (`compositor.rs` `FocusReturn`), unless something else took it, the workspace changed, or the window is gone. niri already does this itself.
       - A VT switch removes every output. zee closed its last windows, and GPUI's default quit mode then ended the app. zee now uses `QuitMode::Explicit`, and `zee.service` has `Restart=always`.
   - **Plasma pieces, and who provides them in a zee session:**
@@ -371,11 +371,11 @@ Also confirmed: Zed's `[patch.crates-io]` entries for `calloop`, `async-process`
 
 **Phase 4: Lock screen, OSDs, notifications, polish** — moved to [`0001-lock-osd-polish.md`](0001-lock-osd-polish.md) (notifications: [`0300-notifications.md`](0300-notifications.md)).
 
-**Later:** system tray & quick-settings applets (`0100-system-tray.md`), then network/Bluetooth/battery/media (`0200-extra-tray-applets.md`); overview / Exposé, window animations, thumbnails (`0003`); upstreaming our fork patches (`0002`).
+**Later:** system tray & quick-settings applets (`0100-system-tray.md`), then network/Bluetooth/battery/media (`0200-extra-tray-applets.md`); overview / Exposé, window animations, thumbnails (`0800`); upstreaming our fork patches (`0002`).
 
 ## 6. Deferred: overview, Exposé, window animations
 
-Moved to [`0003-overview-animations.md`](0003-overview-animations.md).
+Moved to [`0800-overview-animations.md`](0800-overview-animations.md).
 
 ## 7. Open questions
 

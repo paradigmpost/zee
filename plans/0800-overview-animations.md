@@ -1,6 +1,6 @@
-# 0003 — Overview, Exposé, window animations
+# 0800 — Overview, Exposé, window animations
 
-Status: **deferred.** Moved out of `0000-gpui-shell.md` §6 on 2026-12-15, unchanged. Comes after `0001`: the KWin part needs its theme-token export.
+Status: **not planned for now** (decided 2026-12-15). Moved out of `0000-gpui-shell.md` §6 on 2026-12-15, and renumbered from 0003 the same day. Until then, zee sessions unload KDE's own Overview and Window View (`session/`), so there's no overview at all. If this is picked up: the KWin part needs the theme-token export (`0001` §1), and it would load per zee session like `0003` §1's KWin script.
 Related: `0400-kwin-qml-alt-tab.md` (another QML-on-KWin idea), `0001-lock-osd-polish.md` §1 (tokens).
 
 These need code inside the compositor, so the approach differs per compositor:

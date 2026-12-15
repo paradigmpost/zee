@@ -12,7 +12,7 @@
 #
 # Both also handle KWin's own overviews, which don't fit a zee session (the
 # wallpaper is a layer surface they move around, and zee will have its own,
-# 0003): `take` unloads the Overview (Meta+W, the top-left corner) and Window
+# 0800): `take` unloads the Overview (Meta+W, the top-left corner) and Window
 # View effects for the running KWin only, and `restore` loads them back. KWin
 # loads its effects from its config at every start, so nothing is changed for
 # later logins.
