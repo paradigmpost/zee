@@ -19,6 +19,10 @@ step generate-and-install
 cp -r "$dir/out/." "$XDG_DATA_HOME/"
 kwriteconfig6 --file "$XDG_CONFIG_HOME/kwinrc" --group org.kde.kdecoration2 --key library org.kde.kwin.aurorae
 kwriteconfig6 --file "$XDG_CONFIG_HOME/kwinrc" --group org.kde.kdecoration2 --key theme __aurorae__svg__zee
+# As the Global Theme sets it: Aurorae clamps the theme's 1 px borders to at
+# least 4 px at the default (Normal) border size.
+kwriteconfig6 --file "$XDG_CONFIG_HOME/kwinrc" --group org.kde.kdecoration2 --key BorderSizeAuto false
+kwriteconfig6 --file "$XDG_CONFIG_HOME/kwinrc" --group org.kde.kdecoration2 --key BorderSize Tiny
 qdbus6 org.kde.KWin /KWin org.kde.KWin.reconfigure >/dev/null
 sleep 1
 
@@ -29,10 +33,29 @@ expect 'focused window: title="Focused"'
 # KWin loaded our decoration, not Breeze (its support information names it).
 qdbus6 org.kde.KWin /KWin org.kde.KWin.supportInformation >"$dir/support.txt"
 grep -q '__aurorae__svg__zee' "$dir/support.txt" || fail "KWin isn't using the zee decoration"
-# The window got a title bar (Aurorae sizes it from the theme and the title font).
-height=$(window_info Focused height)
-(( $(printf "%.0f" "$height") > 200 )) || fail "no title bar: frame height $height"
+# 480×200 of content, a 32 px title bar (the panel's height) and 1 px borders.
+width=$(printf "%.0f" "$(window_info Focused width)")
+height=$(printf "%.0f" "$(window_info Focused height)")
+[[ "${width}x${height}" == 482x233 ]] || fail "expected a 482x233 frame, got ${width}x${height}"
 shot 1-title-bars
+
+step button-states
+# Button centers: the bar's right edge, less the 1 px border and TitleEdgeRight
+# (4), then 28 px buttons 2 px apart; vertically the bar's middle.
+x=$(printf "%.0f" "$(window_info Focused x)"); y=$(printf "%.0f" "$(window_info Focused y)")
+right=$(( x + width - 1 - 4 )); mid=$(( y + 16 ))
+close_x=$(( right - 14 )); max_x=$(( right - 28 - 2 - 14 )); min_x=$(( right - 2 * (28 + 2) - 14 ))
+input move $close_x $mid sleep 400
+shot 2-hover-close
+input move $max_x $mid sleep 400
+shot 3-hover-maximize
+# Hold minimize down for the pressed look, then let go: the window minimizes.
+# (Releasing elsewhere doesn't cancel with this virtual pointer, so press a
+# window that may go.)
+input move $min_x $mid sleep 200 down sleep 300
+shot 4-pressed-minimize
+input up sleep 500
+[[ "$(window_info Focused minimized)" == true ]] || fail "the minimize button didn't minimize"
 
 step gtk-window-controls
 close_window Unfocused

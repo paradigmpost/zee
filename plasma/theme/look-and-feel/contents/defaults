@@ -4,6 +4,11 @@ ColorScheme=Zee
 [kwinrc][org.kde.kdecoration2]
 library=org.kde.kwin.aurorae
 theme=__aurorae__svg__zee
+# Aurorae clamps a theme's borders to the border size's range: at Normal (the
+# default, and what "Theme's default" gives Aurorae) at least 4 px. Tiny allows
+# the theme's 1 px.
+BorderSizeAuto=false
+BorderSize=Tiny
 
 [kdeglobals][Icons]
 Theme=Zee

@@ -94,7 +94,9 @@ run_scenario() {
         reject() { ! since | grep -qE "$1" || fail "unexpected /$1/"; }
         shot() {
             case "$COMPOSITOR" in
-                kwin) spectacle -b -n -f -o "$dir/$1.png" >/dev/null 2>&1 ;;
+                kwin) spectacle -b -n -f -o "$dir/$1.png" >"$dir/.spectacle.log" 2>&1
+                      [[ -s "$dir/$1.png" ]] ||
+                          fail "screenshot $1 failed: $(tail -1 "$dir/.spectacle.log")" ;;
                 niri) niri msg action screenshot-screen >/dev/null 2>&1; sleep 0.5
                       mv "$OUT/screenshot.png" "$dir/$1.png" 2>/dev/null
                       close_niri_notification ;;
