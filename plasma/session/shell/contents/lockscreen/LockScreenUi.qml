@@ -152,7 +152,8 @@ Item {
             anchors.horizontalCenter: parent.horizontalCenter
             text: Qt.formatTime(clock.now, Qt.locale().timeFormat(Locale.ShortFormat))
             color: Tokens.text
-            font.family: Tokens.uiFontFamily
+            // Zed's mono face: IBM Plex Sans looks poor this large (plans/0001 §6).
+            font.family: Tokens.monoFontFamily
             font.pixelSize: 88
             font.weight: Font.Light
         }
