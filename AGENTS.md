@@ -1,0 +1,2 @@
+- Never add Co-authored-by trailers to commit messages.
+- Never end PR descriptions or issues with a Claude Code trailer.
