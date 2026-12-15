@@ -131,6 +131,13 @@ impl Render for Background {
         div()
             .size_full()
             .bg(cx.theme().colors().background)
+            // Our own surface: the compositor won't dismiss our popups for us.
+            .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| {
+                crate::popover::dismiss_all(cx)
+            })
+            .on_mouse_down(gpui::MouseButton::Right, |_, _, cx| {
+                crate::popover::dismiss_all(cx)
+            })
             .when_some(self.image.clone(), |this, path| {
                 this.child(img(path).size_full().object_fit(ObjectFit::Cover))
             })

@@ -133,6 +133,19 @@ pub fn open(
     })
 }
 
+/// Closes every open popover. A grabbing popup is dismissed by the compositor
+/// only on clicks in *other* clients, so zee's own surfaces (the background)
+/// call this on mouse-down. Each popover's `on_closed` runs as usual.
+pub fn dismiss_all(cx: &mut App) {
+    for handle in cx.windows() {
+        if let Some(popover) = handle.downcast::<PopoverWindow>() {
+            popover
+                .update(cx, |_, window, _| window.remove_window())
+                .ok();
+        }
+    }
+}
+
 /// Transparent margin around popover content, outside the popup's window
 /// geometry: room for the content's drop shadow. The compositor places and
 /// constrains the geometry, and clicks in the margin fall through to whatever
