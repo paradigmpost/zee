@@ -14,9 +14,9 @@ script/nested kwin --outputs 2    # or: script/nested niri
 script/ui-test                    # scripted UI tests on nested KWin and niri
 ```
 
-Layout: `crates/` is zee itself. `plasma/` holds optional Plasma packages, each with its own installer (`--uninstall` removes it):
+Layout: `crates/` is zee itself. The rest are optional packages, each with its own installer (`--uninstall` removes it):
 - `plasma/session/`, `script/install-session`: an opt-in "Plasma (zee)" login with zee as the shell (plan 0000 Phase 1).
-- `plasma/theme/`, `script/install-plasma-theme`: Zed's look for any Plasma session: color scheme, window decoration, window-control icons for GTK apps, and Global Theme "Zee" (plan 0003 §2).
+- `themes/`, `script/install-toolkit-themes`: Zed's look for apps zee doesn't draw, in any session: GTK 3 and libadwaita colors and window buttons, a KDE color scheme, KWin window decoration, window-control icons, and Plasma Global Theme "Zee" (plan 0003 §2).
 
 `script/nested` runs zee in a nested compositor with its own D-Bus session. Scripted input and screenshots: plan 0000 §3.7. System packages for building and running: [`SYS_DEPS.md`](SYS_DEPS.md).
 

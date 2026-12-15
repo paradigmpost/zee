@@ -1,17 +1,25 @@
 #!/usr/bin/python3
-"""A GTK test window that draws its own title bar, for tests/ui/plasma-theme.sh.
+"""A GTK test window that draws its own title bar, for tests/ui/toolkit-themes.sh.
 
     gtk-window 3|4 TITLE [--maximized]
 
 4 is a libadwaita window (like GNOME Files), 3 a GTK3 header bar (like GIMP's
-dialogs). Once shown, prints the file each window-control icon resolves to:
+dialogs). Once shown, prints the file each window-control icon resolves to,
+and the window background from the style (zee's GTK stylesheet sets it):
     icon window-close-symbolic /path/to/window-close-symbolic.svg
+    color window_bg_color #22252b
 The system python on purpose: the nested session's throwaway HOME breaks
 version-manager shims.
 """
 import sys
 
 import gi
+
+def print_color(widget):
+    found, rgba = widget.get_style_context().lookup_color("window_bg_color")
+    value = "#{:02x}{:02x}{:02x}".format(*(round(c * 255) for c in (rgba.red, rgba.green, rgba.blue)))
+    print("color window_bg_color", value if found else None, flush=True)
+
 
 ICONS = ["window-minimize-symbolic", "window-maximize-symbolic",
          "window-restore-symbolic", "window-close-symbolic"]
@@ -40,6 +48,7 @@ def gtk4(title, maximized):
         for name in ICONS:
             paintable = theme.lookup_icon(name, None, 16, 1, Gtk.TextDirection.NONE, 0)
             print("icon", name, paintable.get_file().get_path(), flush=True)
+        print_color(win)
 
     app.connect("activate", activate)
     app.run([])
@@ -64,6 +73,7 @@ def gtk3(title, maximized):
     for name in ICONS:
         info = theme.lookup_icon(name, 16, 0)
         print("icon", name, info.get_filename() if info else None, flush=True)
+    print_color(win)
     Gtk.main()
 
 

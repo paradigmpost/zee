@@ -1,6 +1,6 @@
-# zee's look for Plasma (plasma/theme): generated from `zee export-theme`,
-# installed into the nested session's throwaway data dir, and picked as KWin's
-# decoration there. Screenshots show the title bars, focused and unfocused.
+# zee's look for other toolkits (themes/): generated from `zee export-theme`,
+# installed into the nested session's throwaway data and config dirs, and the
+# decoration picked as KWin's there. Screenshots show the title bars, focused and unfocused.
 requires kwin
 
 # A property of the window titled $1, from KWin's getWindowInfo.
@@ -15,8 +15,12 @@ window_info() {
 step generate-and-install
 "$ZEE" export-theme "$dir/tokens" || fail "export-theme failed"
 # The system python: the nested session's throwaway HOME breaks version-manager shims.
-/usr/bin/python3 "$ROOT/plasma/theme/generate" "$dir/tokens/tokens.json" "$dir/out" || fail "generate failed"
-cp -r "$dir/out/." "$XDG_DATA_HOME/"
+/usr/bin/python3 "$ROOT/themes/generate" "$dir/tokens/tokens.json" "$dir/out" || fail "generate failed"
+cp -r "$dir/out/data/." "$XDG_DATA_HOME/"
+# GTK's part, as script/install-toolkit-themes adds it: next to an existing
+# gtk.css as kde-gtk-config leaves it (no final newline).
+cp -r "$dir/out/config/." "$XDG_CONFIG_HOME/"
+for v in 3.0 4.0; do printf "@import 'colors.css';\n@import 'zee.css';\n" >"$XDG_CONFIG_HOME/gtk-$v/gtk.css"; done
 kwriteconfig6 --file "$XDG_CONFIG_HOME/kwinrc" --group org.kde.kdecoration2 --key library org.kde.kwin.aurorae
 kwriteconfig6 --file "$XDG_CONFIG_HOME/kwinrc" --group org.kde.kdecoration2 --key theme __aurorae__svg__zee
 # As the Global Theme sets it: Aurorae clamps the theme's 1 px borders to at
@@ -68,10 +72,18 @@ close_window Focused
 # for when there is no portal. (Both are the nested session's throwaway ones.)
 gsettings set org.gnome.desktop.interface icon-theme Zee
 gsettings set org.gnome.desktop.wm.preferences button-layout icon:minimize,maximize,close
+# GTK 3 as recommended when it's installed (adw-gtk-theme, optional): the
+# theme that takes zee's colors. Else GTK 3's built-in Adwaita.
+gtk3_theme=
+if [[ -d /usr/share/themes/adw-gtk3-dark ]]; then
+    gtk3_theme=adw-gtk3-dark
+    gsettings set org.gnome.desktop.interface gtk-theme "$gtk3_theme"
+fi
 for v in 3.0 4.0; do
     mkdir -p "$XDG_CONFIG_HOME/gtk-$v"
     printf '[Settings]\ngtk-icon-theme-name=Zee\ngtk-decoration-layout=icon:minimize,maximize,close\ngtk-application-prefer-dark-theme=true\n' \
         >"$XDG_CONFIG_HOME/gtk-$v/settings.ini"
+    [[ -n "$gtk3_theme" ]] && echo "gtk-theme-name=$gtk3_theme" >>"$XDG_CONFIG_HOME/gtk-$v/settings.ini"
 done
 # One at a time, so each screenshot shows one toolkit's title bar.
 GDK_BACKEND=wayland "$ROOT/tests/ui/gtk-window" 3 GTK3 >"$dir/gtk3.txt" 2>"$dir/gtk3.log" &
@@ -85,7 +97,10 @@ expect 'focused window: title="Adwaita"'
 sleep 1
 shot 3-libadwaita
 kill $gtk3 $gtk4
+background=$(sed -n 's/^@define-color window_bg_color \(#[0-9a-f]*\);$/\1/p' "$XDG_CONFIG_HOME/gtk-4.0/zee.css")
 for toolkit in gtk3 gtk4; do
+    grep -qx "color window_bg_color $background" "$dir/$toolkit.txt" ||
+        fail "$toolkit: zee's GTK colors didn't load: $(grep '^color' "$dir/$toolkit.txt")"
     for name in minimize maximize restore close; do
         grep -q "^icon window-$name-symbolic $XDG_DATA_HOME/icons/Zee/" "$dir/$toolkit.txt" ||
             fail "$toolkit: window-$name-symbolic isn't Zee's: $(grep "$name" "$dir/$toolkit.txt")"

@@ -1,0 +1,92 @@
+#!/usr/bin/env bash
+# Installs zee's look for other toolkits (themes/, plans/0003 §2), generated
+# from zee's theme tokens: for Qt and KDE apps a color scheme and icons, for
+# KWin a window decoration, for Plasma a Global Theme selecting those, and for
+# GTK 3 and GTK 4/libadwaita apps their colors and window buttons. Optional,
+# and separate from the session (script/install-session): it works in any
+# session, zee's or not.
+#
+#   script/install-toolkit-themes              install for this user
+#   script/install-toolkit-themes --uninstall  remove what it installed
+#   script/install-toolkit-themes --dest DIR   install into DIR as if it were $HOME
+#
+# Installs, under ~/.local/share:
+#   color-schemes/Zee.colors
+#   aurorae/themes/zee/
+#   icons/Zee/   (window controls for GTK apps; everything else is Breeze Dark)
+#   plasma/look-and-feel/io.github.paradigmpost.zee/
+# and under ~/.config:
+#   gtk-3.0/zee.css, gtk-4.0/zee.css, each imported by a line added to the
+#   gtk.css next to it. That applies right away, to every GTK app in every
+#   session: GTK has one user stylesheet. The rest of gtk.css is left alone
+#   (kde-gtk-config adds its own imports there too).
+# The KDE parts aren't applied: pick "Zee" in System Settings → Global Theme
+# (or only its Colors, Window Decorations or Icons).
+#
+# GTK 3 apps take the colors only with the adw-gtk3 theme (package
+# adw-gtk-theme, optional): pick adw-gtk3-dark as the GTK theme (System
+# Settings → Colors & Themes → Application Style → Configure GNOME/GTK
+# Application Style). With GTK 3's built-in Adwaita only the window buttons
+# change.
+#
+# Needs cargo (the tokens come from this checkout's zee: zee export-theme)
+# and python3.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+dest="$HOME"; uninstall=0
+while (( $# )); do
+    case "$1" in
+        --uninstall) uninstall=1 ;;
+        --dest) dest="$2"; shift ;;
+        *) echo "usage: $0 [--uninstall] [--dest DIR]" >&2; exit 2 ;;
+    esac
+    shift
+done
+data="$dest/.local/share"
+config="$dest/.config"
+IMPORT="@import 'zee.css';"
+
+# Adds (or with "remove", takes out) our import line in gtk-$1's gtk.css.
+gtk_import() {
+    local css="$config/gtk-$1/gtk.css"
+    if [[ "${2:-}" == remove ]]; then
+        [[ -f "$css" ]] || return 0
+        sed -i "/^@import 'zee.css';\$/d" "$css"
+        [[ -s "$css" ]] || rm "$css"
+        return 0
+    fi
+    mkdir -p "$(dirname "$css")"
+    touch "$css"
+    grep -qxF "$IMPORT" "$css" && return 0
+    # kde-gtk-config writes gtk.css without a final newline.
+    [[ -s "$css" && -n "$(tail -c1 "$css")" ]] && echo >>"$css"
+    printf '%s\n' "$IMPORT" >>"$css"
+}
+
+if (( uninstall )); then
+    rm -rf "$data/color-schemes/Zee.colors" "$data/aurorae/themes/zee" "$data/icons/Zee" \
+        "$data/plasma/look-and-feel/io.github.paradigmpost.zee"
+    for v in 3.0 4.0; do
+        gtk_import "$v" remove
+        rm -f "$config/gtk-$v/zee.css"
+    done
+    echo "Removed. GTK apps lose zee's look when they next start;"
+    echo "if Zee was selected, System Settings falls back to Breeze."
+    exit 0
+fi
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+cargo run --quiet --release -p zee -- export-theme "$work/tokens"
+python3 themes/generate "$work/tokens/tokens.json" "$work/out"
+# Replace, so files a newer version dropped don't linger.
+rm -rf "$data/aurorae/themes/zee" "$data/icons/Zee" "$data/plasma/look-and-feel/io.github.paradigmpost.zee"
+mkdir -p "$data" "$config"
+cp -r "$work/out/data/." "$data/"
+cp -r "$work/out/config/." "$config/"
+for v in 3.0 4.0; do gtk_import "$v"; done
+echo "Installed into $data and $config."
+echo "GTK apps take zee's look when they next start (GTK 3 colors need the"
+echo "adw-gtk3-dark GTK theme). For Qt, KDE and KWin, pick \"Zee\" in"
+echo "System Settings → Global Theme (or under Colors / Window Decorations / Icons)."

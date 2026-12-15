@@ -4,39 +4,49 @@ What the machine itself needs, beyond the crates Cargo fetches: a starting point
 
 ## Runtime
 
-| Package | Why |
-|---|---|
-| `kwin` (6.8+) or `niri` (26.04+) | The compositor zee runs under: layer-shell, xdg-popup. |
-| `wayland` | `libwayland-client`, loaded at startup. |
-| `libxkbcommon` | Keyboard keymaps; linked. |
-| `vulkan-icd-loader` + a Vulkan driver (`vulkan-intel`, `vulkan-radeon`, `nvidia-utils`, …) | GPUI renders with wgpu on Vulkan. |
-| `mesa` / `libglvnd` | EGL; wgpu loads it while probing backends. |
-| `dbus` (session bus) | Portals and accessibility (AccessKit/AT-SPI); later, every system service. |
-| `ttf-ibm-plex` | UI font: Zed's `.ZedSans` is IBM Plex Sans. Also the lock screen's (Qt QML, plan 0001 §2). |
-| `ttf-lilex` | Monospace font: Zed's `.ZedMono` is Lilex (shortcut hints, some labels). |
-| `wireplumber` (with PipeWire) | `wpctl`: the volume keys and their OSD (plan 0001 §3). |
-| `xdg-terminal-exec` (optional) | The launcher runs `Terminal=true` apps through it; without it they don't launch. |
+Each table says what's **required** for that part and what's **optional** (it works without, minus what the row says).
 
-### In a Plasma session (KWin)
-
-For the "Plasma (zee)" login (`script/install-session`). zee replaces only plasmashell, so the rest of Plasma is still needed.
-
-| Package | Why |
-|---|---|
-| `plasma-workspace` | `startplasma-wayland`, which `zee-session` runs, and the Plasma services zee keeps (plan 0000 Phase 1). |
-| `kde-gtk-config` | Syncs Plasma's appearance into GTK apps: colors, fonts, icons, cursor, the title-bar button layout and the KWin decoration's buttons. Without it GTK apps fall back to GNOME's defaults, e.g. Zen's title bar (plan 0003). |
-
-### For the Plasma theme
-
-For `script/install-plasma-theme` (`plasma/theme/`), which also needs a Plasma session to use it.
-
-| Package | Why |
-|---|---|
-| `python` | `plasma/theme/generate` turns zee's theme tokens into the color scheme and decoration (stdlib only). |
+| Package | Needed | Why |
+|---|---|---|
+| `kwin` (6.8+) or `niri` (26.04+) | required | The compositor zee runs under: layer-shell, xdg-popup. |
+| `wayland` | required | `libwayland-client`, loaded at startup. |
+| `libxkbcommon` | required | Keyboard keymaps; linked. |
+| `vulkan-icd-loader` + a Vulkan driver (`vulkan-intel`, `vulkan-radeon`, `nvidia-utils`, …) | required | GPUI renders with wgpu on Vulkan. |
+| `mesa` / `libglvnd` | required | EGL; wgpu loads it while probing backends. |
+| `dbus` (session bus) | required | zee's commands (`zee msg`), notifications, portals and accessibility (AccessKit/AT-SPI). |
+| `ttf-ibm-plex` | required | UI font: Zed's `.ZedSans` is IBM Plex Sans. Also the lock screen's (Qt QML, plan 0001 §2). |
+| `ttf-lilex` | required | Monospace font: Zed's `.ZedMono` is Lilex (shortcut hints, the lock screen's clock). |
+| `wireplumber` (with PipeWire) | optional | `wpctl`: the volume keys and their OSD (plan 0001 §3). Without it the volume commands log an error. |
+| `xdg-terminal-exec` | optional | The launcher runs `Terminal=true` apps through it; without it they don't launch. |
 
 Icons are compiled in (`lucide-static-svg`); there are no runtime asset files.
 
+### The "Plasma (zee)" login
+
+For `script/install-session` (`plasma/session/`). zee replaces only plasmashell, so the rest of Plasma is still needed.
+
+| Package | Needed | Why |
+|---|---|---|
+| `plasma-workspace` | required | `startplasma-wayland`, which `zee-session` runs, and the Plasma services zee keeps (plan 0000 Phase 1). |
+| `kscreenlocker` | required (a `kwin` dependency) | Locks the screen and shows zee's lock screen (plan 0001 §2). |
+| `kde-gtk-config` | optional | Carries Plasma's settings to GTK apps: icon theme, fonts, cursor, title-bar button layout, GTK theme. Without it GTK apps keep GNOME's defaults (plan 0003). zee's GTK colors don't depend on it (next section). |
+
+### Toolkit themes
+
+For `script/install-toolkit-themes` (`themes/`): zee's look for apps zee doesn't draw. Usable in any session.
+
+| Package | Needed | Why |
+|---|---|---|
+| `python` | required (to install) | `themes/generate` turns zee's theme tokens into the files below (stdlib only). |
+| `breeze-icons` | required (for the icons) | The "Zee" icon theme holds only window controls and inherits the rest from Breeze Dark. |
+| `aurorae` | required (for the decoration; a `kwin` dependency) | Draws the "Zee" KWin window decoration. |
+| `plasma-workspace` | optional | Only to pick everything at once as the "Zee" Global Theme; the color scheme, decoration and icons can also be picked one by one. |
+| `adw-gtk-theme` | optional | `adw-gtk3-dark`, the GTK 3 theme that reads libadwaita's color names, so GTK 3 apps take zee's colors as libadwaita apps do. Without it GTK 3 apps keep GTK's built-in Adwaita colors; only their window buttons change. |
+| `libadwaita`, `gtk4`, `gtk3` | — | Not needed by zee: the stylesheets apply to whichever GTK apps are installed. |
+
 ## Build
+
+All required.
 
 | Package | Why |
 |---|---|
@@ -49,12 +59,13 @@ Icons are compiled in (`lucide-static-svg`); there are no runtime asset files.
 
 ## Development and testing
 
-| Package | Why |
-|---|---|
-| `kwin`, `niri` | Nested compositors for `script/nested`. |
-| `dbus` | `dbus-run-session` gives each nested session its own bus. |
-| `spectacle` | Screenshots inside nested KWin (plan 0000 §3.7). |
-| `qt6-tools` | `qdbus6`: UI tests drive KWin over D-Bus (e.g. creating virtual desktops). |
-| `python-gobject`, `gtk3`, `gtk4`, `libadwaita` | `tests/ui/gtk-window`: GTK3 and libadwaita windows that draw their own title bar, for `tests/ui/plasma-theme.sh`. |
-| `qt6-declarative` | `qml`, which renders the lock screen in `tests/lockscreen/preview` and `tests/ui/lockscreen.sh`. |
-| `cargo-about` 0.8.2 (`cargo install`) | `script/generate-licenses`. |
+| Package | Needed | Why |
+|---|---|---|
+| `kwin`, `niri` | either; both to run the whole suite | Nested compositors for `script/nested`. |
+| `dbus` | required | `dbus-run-session` gives each nested session its own bus. |
+| `spectacle` | required (KWin tests) | Screenshots inside nested KWin (plan 0000 §3.7). |
+| `qt6-tools` | required (KWin tests) | `qdbus6`: UI tests drive KWin over D-Bus (e.g. creating virtual desktops). |
+| `python-gobject`, `gtk3`, `gtk4`, `libadwaita` | required (`toolkit-themes`) | `tests/ui/gtk-window`: GTK3 and libadwaita windows that draw their own title bar, for `tests/ui/toolkit-themes.sh`. |
+| `adw-gtk-theme` | optional | `tests/ui/toolkit-themes.sh` runs its GTK 3 window on `adw-gtk3-dark` when installed, else on GTK's built-in Adwaita. |
+| `qt6-declarative` | required (lock-screen tests) | `qml`, which renders the lock screen in `tests/lockscreen/preview` and `tests/ui/lockscreen.sh`. |
+| `cargo-about` 0.8.2 (`cargo install`) | optional | `script/generate-licenses`, only when dependencies change. |

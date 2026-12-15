@@ -45,12 +45,12 @@ From the systemd user units a Plasma 6 login starts (`/usr/lib/systemd/user/plas
 | Polkit agent (`polkit-agent`) | Plasma | `polkit-kde-agent` standalone (checked: no Plasma dependency), later ours in GPUI (`0100` §2.6, LUKS) | Same |
 | Portals (`xdg-desktop-portal-kde`) | Plasma | niri's usual set (`xdg-desktop-portal-gnome` for screen casting, `-gtk` for the rest) | **Keep the KDE portal standalone**: screen sharing on KWin goes through it |
 | Wi-Fi passwords (NetworkManager secret agent, in kded / plasma-nm) | Plasma | Ours (`0200`) | Ours |
-| GTK settings sync (kded's `kde-gtk-config`) | Plasma: carries colors, icon theme, button layout to GTK (`0003` §2) | Ours: zee writes the gsettings and `settings.ini` from its own settings | Ours, same code; or run kded standalone (checked: `kded` and `kde-gtk-config` have no Plasma dependency) |
+| GTK settings sync (kded's `kde-gtk-config`) | Plasma: carries icon theme, fonts and button layout to GTK; colors and window buttons come from zee's GTK stylesheets (`themes/`, `0003` §2), which need no Plasma | Ours: zee writes the gsettings and `settings.ini` from its own settings; the stylesheets as on Plasma | Ours, same code; or run kded standalone (checked: `kded` and `kde-gtk-config` have no Plasma dependency) |
 | App launcher (`krunner`) | zee's launcher; KRunner still installed | zee | zee |
 | Display layout | KWin (stores it itself in Plasma 6); System Settings to change it | niri's config; `0100` §2.7 | KWin; ⚠ a way to change it without System Settings (`0500`) |
 | Keyboard layout, accessibility (`kaccess`), activities (`kactivitymanagerd`), system stats, global menu, startup sound, KRunner's file search | Plasma | Drop unless something needs them | Same; `plasma-activities` stays a library for KWin |
 | Settings UI | System Settings | zee's settings (`0500`) | zee's settings; System Settings (standalone, checked) for what zee doesn't cover yet |
-| Picking the look | System Settings → Global Theme (`plasma/theme/`) | zee's theme setting, written to GTK and Qt (`kdeglobals`) directly | Same as niri; the Aurorae decoration and color scheme still apply, since KWin and Qt apps read them without Plasma |
+| Picking the look | System Settings → Global Theme (`themes/`) | zee's theme setting, written to GTK and Qt (`kdeglobals`) directly | Same as niri; the Aurorae decoration and color scheme still apply, since KWin and Qt apps read them without Plasma |
 
 ## What this means for 0100 and 0300
 
