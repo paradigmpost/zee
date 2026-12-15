@@ -16,6 +16,15 @@ What the machine itself needs, beyond the crates Cargo fetches: a starting point
 | `ttf-lilex` | Monospace font: Zed's `.ZedMono` is Lilex (shortcut hints, some labels). |
 | `xdg-terminal-exec` (optional) | The launcher runs `Terminal=true` apps through it; without it they don't launch. |
 
+### In a Plasma session (KWin)
+
+For the "Plasma (zee)" login (`script/install-session`). zee replaces only plasmashell, so the rest of Plasma is still needed.
+
+| Package | Why |
+|---|---|
+| `plasma-workspace` | `startplasma-wayland`, which `zee-session` runs, and the Plasma services zee keeps (plan 0000 Phase 1). |
+| `kde-gtk-config` | Syncs Plasma's appearance into GTK apps: colors, fonts, icons, cursor, the title-bar button layout and the KWin decoration's buttons. Without it GTK apps fall back to GNOME's defaults, e.g. Zen's title bar (plan 0800). |
+
 Icons are compiled in (`lucide-static-svg`); there are no runtime asset files.
 
 ## Build
