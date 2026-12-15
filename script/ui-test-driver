@@ -20,6 +20,7 @@
 #   close_window TITLE      close it
 #   requires COMPOSITOR     skip the rest of the scenario on other compositors
 #   ROOT                    the repository root
+#   # zee-env: KEY=VALUE    (a line in the scenario) environment for zee; @ROOT@ = ROOT
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
@@ -38,7 +39,11 @@ run_scenario() {
     local file="$1" name; name="$(basename "$file" .sh)"
     local dir="$OUT/$name"; mkdir -p "$dir"
     LOG="$dir/zee.log"
-    RUST_LOG=info,zbus=warn "$BIN/zee" >"$LOG" 2>&1 &
+    # "# zee-env: KEY=VALUE" lines in a scenario set zee's environment (@ROOT@: the repo).
+    local zee_env=()
+    while IFS= read -r assignment; do zee_env+=("${assignment//@ROOT@/$ROOT}"); done \
+        < <(sed -n 's/^# zee-env: //p' "$file")
+    env RUST_LOG=info,zbus=warn "${zee_env[@]}" "$BIN/zee" >"$LOG" 2>&1 &
     local zee=$!
 
     # Wait until every output has a panel (the count stops growing for 1 s).

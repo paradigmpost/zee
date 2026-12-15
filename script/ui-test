@@ -10,6 +10,18 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+# The nested compositors are windows on the real desktop. If the screen locks
+# or powers down, nested niri stops getting frames and everything in it stalls
+# (2026-12-15). Hold an inhibitor for the length of the run.
+if [[ -z "${ZEE_UI_TEST_INHIBITED:-}" ]] && command -v systemd-inhibit >/dev/null; then
+    export ZEE_UI_TEST_INHIBITED=1
+    exec systemd-inhibit --what=idle:sleep --who="zee script/ui-test" \
+        --why="Nested compositors need the screen on" --mode=block "$0" "$@"
+fi
+session_locked() {
+    [[ "$(loginctl show-session "${XDG_SESSION_ID:-}" -p LockedHint --value 2>/dev/null)" == yes ]]
+}
+
 target="${1:-all}"; shift || true
 scenarios=()
 for name in "$@"; do scenarios+=("tests/ui/${name%.sh}.sh"); done
@@ -27,6 +39,10 @@ run() {
             script/nested kwin --outputs 2 --size 1280x720 -- "${driver[@]}" \
                 >"$out/compositor.log" 2>&1 || true ;;
         niri)
+            if session_locked; then
+                echo "niri: SKIP all: the screen is locked, and nested niri stalls without frames"
+                return 0
+            fi
             printf 'screenshot-path "%s/screenshot.png"\nhotkey-overlay { skip-at-startup; }\n' \
                 "$out" >"$out/niri.kdl"
             script/nested niri --config "$out/niri.kdl" -- "${driver[@]}" \

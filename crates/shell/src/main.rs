@@ -4,6 +4,7 @@
 //!   zee msg <command>   run a command in the running shell (commands.rs)
 
 mod app_icons;
+mod background;
 mod commands;
 mod compositor;
 mod icons;
@@ -65,13 +66,21 @@ fn main() {
             launcher::init(cx);
 
             let panels = Panels::default();
+            let backgrounds = background::Backgrounds::default();
             for display in cx.displays() {
+                backgrounds.open(display.id(), cx);
                 panels.open(display.id(), cx);
             }
 
             cx.observe_displays(move |event, cx| match event {
-                DisplayEvent::Added(id) => panels.open(id, cx),
-                DisplayEvent::Removed(id) => panels.close(id, cx),
+                DisplayEvent::Added(id) => {
+                    backgrounds.open(id, cx);
+                    panels.open(id, cx);
+                }
+                DisplayEvent::Removed(id) => {
+                    backgrounds.close(id, cx);
+                    panels.close(id, cx);
+                }
                 _ => {}
             })
             .detach();
