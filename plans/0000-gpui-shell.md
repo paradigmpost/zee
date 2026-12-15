@@ -266,9 +266,9 @@ A KWin-only nicety is allowed if it's behind a capability flag, degrades cleanly
 | Press on our own panel closes; menu button toggles | ✅ (handled by us) | ✅ |
 | Protocol table (§3.3) | ✅ filled in | ✅ filled in |
 
-**GPUI v1.32 issues found** (candidates for upstream fixes, or for our first GPUI patch after the v1.33 switch):
-1. **Display bounds are wrong under fractional scaling.** GPUI divides the output mode by the integer `wl_output.scale` (1.25 is advertised as 2), so a 1280-wide logical output is reported as 800. It never reads `zxdg_output_v1.logical_size`. This affects your real desktop (DP-7 at 1.25). Workaround: `crates/shell/src/outputs.rs` queries xdg-output on a second connection and matches outputs by name.
-2. **Layer surfaces can't use width/height 0** ("stretch between anchors"): GPUI sets the `wp_viewport` destination to the initial size, and 0 is a protocol error. Workaround: pass the output's logical width and follow display changes.
+**GPUI v1.32 issues found**, and where they stand:
+1. **Display bounds were wrong under fractional scaling** (mode ÷ integer `wl_output.scale`; a 1280-wide output at 1.25 reported as 800, offset to x=640). Affects your real desktop (DP-7 at 1.25). ✅ **Fixed** by our xdg-output patch on `paradigmpost/gpui` (§3.1); the spike's second-connection workaround is deleted. To upstream.
+2. **Layer surfaces couldn't use width 0** ("stretch between anchors": `wp_viewport` protocol error). ✅ **Fixed** by gpui#301 (cherry-picked): the panel now requests width 0 and the compositor sizes it. Verified at 1.25 on KWin and on niri.
 3. **Popups have a fixed size** (from `window_bounds`), and the transparent area beyond the menu still takes clicks. Phase 1: measure the content and resize the popup (GPUI repositions popups on resize).
 4. Harmless log noise when a popup closes: `scheduling follow-up frame … window not found`.
 

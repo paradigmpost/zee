@@ -26,8 +26,6 @@ log = "0.4"
 env_logger = "0.11"
 chrono = "0.4"
 wayland-client = "0.31"
-wayland-protocols = { version = "0.32", features = ["client", "unstable"] }
-uuid = { version = "1", features = ["v5"] }
 wayland-protocols-plasma = { version = "0.3", features = ["client"] }
 wayland-protocols-wlr = { version = "0.3", features = ["client"] }
 

@@ -6671,9 +6671,6 @@ dependencies = [
  "menu",
  "theme",
  "ui",
- "uuid",
- "wayland-client",
- "wayland-protocols",
 ]
 
 [[package]]

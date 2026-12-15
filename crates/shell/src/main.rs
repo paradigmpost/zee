@@ -5,7 +5,6 @@
 //! grabbed xdg_popup menu anchored under a panel button.
 
 mod assets;
-mod outputs;
 mod panel;
 mod theme_settings;
 
@@ -36,7 +35,6 @@ fn main() {
         cx.observe_displays(move |event, cx| match event {
             DisplayEvent::Added(id) => panels.open(id, cx),
             DisplayEvent::Removed(id) => panels.close(id, cx),
-            DisplayEvent::Changed { id, .. } => panels.fit_to_display(id, cx),
             _ => {}
         })
         .detach();
@@ -55,9 +53,15 @@ impl Panels {
         self.0.borrow_mut().insert(id, None);
         let open = Panel::open(id, cx);
         let panels = self.clone();
-        cx.spawn(async move |_| match open.await {
+        cx.spawn(async move |cx| match open.await {
             Ok(handle) => {
-                log::info!("opened panel on display {id:?}");
+                let bounds = cx.update(|cx| {
+                    cx.displays()
+                        .into_iter()
+                        .find(|display| display.id() == id)
+                        .map(|display| display.bounds())
+                });
+                log::info!("opened panel on display {id:?}, bounds {bounds:?}");
                 // The display may have gone away while the window was opening.
                 if let Some(slot) = panels.0.borrow_mut().get_mut(&id) {
                     *slot = Some(handle);
@@ -76,15 +80,6 @@ impl Panels {
         if let Some(Some(handle)) = self.0.borrow_mut().remove(&id) {
             handle
                 .update(cx, |_, window, _| window.remove_window())
-                .ok();
-        }
-    }
-
-    fn fit_to_display(&self, id: DisplayId, cx: &mut App) {
-        let handle = self.0.borrow().get(&id).copied().flatten();
-        if let Some(handle) = handle {
-            handle
-                .update(cx, |panel, window, cx| panel.fit_to_display(window, cx))
                 .ok();
         }
     }

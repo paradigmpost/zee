@@ -37,18 +37,13 @@ pub struct Panel {
 
 impl Panel {
     pub fn open(display_id: DisplayId, cx: &mut App) -> Task<Result<WindowHandle<Self>>> {
-        // Layer-shell's usual "width 0 = stretch between the LEFT|RIGHT anchors"
-        // doesn't work in GPUI v1.32: it sets the wp_viewport destination to the
-        // initial size, and 0 is a protocol error. Use the output's width, and
-        // follow it in `fit_to_display`: at startup GPUI may report a provisional
-        // size before the compositor has sent the output's final logical size.
-        let width = display_width(display_id, cx).unwrap_or(px(1280.));
         let options = WindowOptions {
             titlebar: None,
             display_id: Some(display_id),
             window_bounds: Some(WindowBounds::Windowed(Bounds {
                 origin: point(px(0.), px(0.)),
-                size: Size::new(width, px(PANEL_HEIGHT)),
+                // Width 0 + LEFT|RIGHT anchors: the compositor sizes it to the output.
+                size: Size::new(px(0.), px(PANEL_HEIGHT)),
             })),
             app_id: Some("zee".to_string()),
             window_background: WindowBackgroundAppearance::Opaque,
@@ -84,14 +79,6 @@ impl Panel {
                 }
             })
         })
-    }
-
-    /// Resizes the panel to its output's current width.
-    pub fn fit_to_display(&self, window: &mut Window, cx: &mut App) {
-        if let Some(width) = display_width(self.display_id, cx) {
-            log::info!("panel on {:?}: width {width:?}", self.display_id);
-            window.resize(Size::new(width, px(PANEL_HEIGHT)));
-        }
     }
 
     /// Closes the menu popup. A grabbing xdg_popup is dismissed by the compositor
@@ -161,11 +148,6 @@ impl Panel {
         self.menu = MenuState::Opening { _task: task };
         cx.notify();
     }
-}
-
-fn display_width(display_id: DisplayId, cx: &App) -> Option<Pixels> {
-    // GPUI's own display bounds are wrong under fractional scaling; see outputs.rs.
-    crate::outputs::logical_size(display_id, cx).map(|size| size.width)
 }
 
 impl Render for Panel {
