@@ -2,7 +2,7 @@
 //!
 //! So far only Night Light, through `wlr-gamma-control` (`gamma`): niri has
 //! no Night Light of its own, so zee tints the outputs itself. Windows and
-//! workspaces come from niri's IPC in Phase 4 (plans/0000-gpui-shell.md §5).
+//! workspaces come from niri's IPC in Phase 3 (plans/0000-gpui-shell.md §5).
 
 mod gamma;
 
@@ -35,7 +35,7 @@ impl CompositorBackend for NiriBackend {
         match request {
             Request::SetNightLight(on) => self.gamma.set(on),
             Request::FocusWindow(_) | Request::ActivateWorkspace(_) => {
-                bail!("{request:?}: not implemented for niri yet (Phase 4)")
+                bail!("{request:?}: not implemented for niri yet (Phase 3)")
             }
         }
     }

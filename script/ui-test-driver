@@ -7,6 +7,11 @@
 #   COMPOSITOR                                    kwin | niri
 #   click X Y [settle-ms]   move there, left-click, wait (default 600 ms)
 #   key CODE [settle-ms]    evdev key code; skipped on niri (no virtual keyboard)
+#   type_text TEXT          type ASCII text (KWin only; skipped on niri)
+#   input STEP...           raw zee-dev-input steps, e.g. holding a key around a command:
+#                           input keydown 56 exec "$ZEE msg …" key 15 keyup 56
+#   zee_msg COMMAND         run `zee msg COMMAND` (fails the step if it fails)
+#   ZEE                     path of the zee binary
 #   step NAME               start a step: later expectations see only new log lines
 #   expect REGEX            the log (since the last step) must match, within 2 s
 #   reject REGEX            ... must not match (now)
@@ -67,6 +72,12 @@ run_scenario() {
         failed=0; mark=0; current=start
         input() { "$BIN/zee-dev-input" "${extent[@]}" "$@" >/dev/null; }
         click() { input move "$1" "$2" click sleep "${3:-600}"; }
+        ZEE="$BIN/zee"
+        zee_msg() { "$ZEE" msg "$1" >>"$dir/msg.log" 2>&1 || fail "zee msg $1 failed"; sleep 0.3; }
+        type_text() {
+            [[ "$COMPOSITOR" == kwin ]] || return 0
+            input type "$1" sleep 300
+        }
         key() {
             [[ "$COMPOSITOR" == kwin ]] || return 0
             input key "$1" sleep "${2:-400}"

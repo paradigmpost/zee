@@ -122,16 +122,30 @@ pub struct Snapshot {
     pub windows: BTreeMap<WindowId, Window>,
     pub workspaces: BTreeMap<WorkspaceId, Workspace>,
     pub night_light: NightLight,
+    /// Windows by how recently they had focus, most recent first. Built from
+    /// focus changes seen since the backend connected (compositors report
+    /// stacking order at best), so windows never focused since then trail in
+    /// the order they appeared.
+    pub focus_history: Vec<WindowId>,
 }
 
 impl Snapshot {
     pub fn apply(&mut self, event: Event) {
         match event {
             Event::WindowChanged(window) => {
-                self.windows.insert(window.id, window);
+                let id = window.id;
+                let focused = window.focused;
+                let is_new = self.windows.insert(id, window).is_none();
+                if focused {
+                    self.focus_history.retain(|other| *other != id);
+                    self.focus_history.insert(0, id);
+                } else if is_new {
+                    self.focus_history.push(id);
+                }
             }
             Event::WindowRemoved(id) => {
                 self.windows.remove(&id);
+                self.focus_history.retain(|other| *other != id);
             }
             Event::WorkspaceChanged(workspace) => {
                 self.workspaces.insert(workspace.id.clone(), workspace);
@@ -141,6 +155,13 @@ impl Snapshot {
             }
             Event::NightLightChanged(night_light) => self.night_light = night_light,
         }
+    }
+
+    /// Windows by how recently they had focus, most recent first.
+    pub fn windows_by_recency(&self) -> impl Iterator<Item = &Window> {
+        self.focus_history
+            .iter()
+            .filter_map(|id| self.windows.get(id))
     }
 
     pub fn focused_window(&self) -> Option<&Window> {
@@ -200,6 +221,28 @@ mod tests {
         snapshot.apply(Event::WindowRemoved(WindowId(1)));
         assert!(snapshot.windows.is_empty());
         assert_eq!(snapshot.focused_window(), None);
+    }
+
+    #[test]
+    fn focus_history_is_most_recent_first() {
+        let mut snapshot = Snapshot::default();
+        let order = |s: &Snapshot| s.windows_by_recency().map(|w| w.id.0).collect::<Vec<_>>();
+        snapshot.apply(Event::WindowChanged(window(1, "a", false)));
+        snapshot.apply(Event::WindowChanged(window(2, "b", false)));
+        assert_eq!(
+            order(&snapshot),
+            [1, 2],
+            "never focused: in order of appearance"
+        );
+        snapshot.apply(Event::WindowChanged(window(2, "b", true)));
+        assert_eq!(order(&snapshot), [2, 1]);
+        snapshot.apply(Event::WindowChanged(window(2, "b", false)));
+        snapshot.apply(Event::WindowChanged(window(1, "a", true)));
+        assert_eq!(order(&snapshot), [1, 2]);
+        snapshot.apply(Event::WindowChanged(window(3, "c", true)));
+        assert_eq!(order(&snapshot), [3, 1, 2]);
+        snapshot.apply(Event::WindowRemoved(WindowId(1)));
+        assert_eq!(order(&snapshot), [3, 2]);
     }
 
     #[test]

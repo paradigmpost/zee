@@ -1,6 +1,6 @@
 # 0000 — GPUI Shell (`zee`)
 
-Status: Phase 0 done (2026-12-15); Phase 1 next
+Status: Phases 0–1 done except Phase 1's session integration; Phase 2 in progress (2026-12-15)
 Written: 2026-12-14
 Follow-on plans: [`0100-system-tray.md`](0100-system-tray.md), [`0200-extra-tray-applets.md`](0200-extra-tray-applets.md)
 
@@ -49,7 +49,7 @@ Repo layout: a Cargo workspace from day one.
 | `crates/core` | Compositor-agnostic data model (outputs, toplevels, workspaces) and the `CompositorBackend` trait + capability types |
 | `crates/services` | `SystemServices`: D-Bus clients/servers (zbus) |
 | `crates/backend-kwin` | `KwinBackend` |
-| `crates/backend-niri` | `NiriBackend` (empty until Phase 4) |
+| `crates/backend-niri` | `NiriBackend`: Night Light (gamma) now; windows and workspaces in Phase 3 |
 | `crates/shell` | The binary: GPUI surfaces, components, theme glue |
 
 Names are provisional; split further only when a crate gets unwieldy.
@@ -110,7 +110,7 @@ Every shell surface is a **wlr-layer-shell** surface, which GPUI supports upstre
 | Notifications | overlay | Also the org.freedesktop.Notifications D-Bus server |
 | OSD (volume, brightness) | overlay | |
 | Panel popovers (quick settings, tray menus, calendar) | overlay, on-demand keyboard | Anchored under a panel icon on the correct output. See §3.6 |
-| Lock screen | — | **KWin:** a QML `kscreenlocker` greeter themed from the token export (not GPUI; see Phase 3). **niri:** GPUI on `ext-session-lock-v1`, which GPUI doesn't support yet: patch GPUI. |
+| Lock screen | — | **KWin:** a QML `kscreenlocker` greeter themed from the token export (not GPUI; see Phase 4). **niri:** GPUI on `ext-session-lock-v1`, which GPUI doesn't support yet: patch GPUI. |
 | Wallpaper (optional) | background | |
 
 ### 3.3 Compositor data (backend trait)
@@ -143,7 +143,7 @@ Use protocols both compositors share when possible; use a compositor-specific AP
 | `ext_foreign_toplevel_list_v1` | ❌ | ✅ | No shared window list. KWin: `org_kde_plasma_window_management` (✅ v21) |
 | `zwlr_foreign_toplevel_manager_v1` | ❌ | ✅ v3 | (same) |
 | `ext_workspace_manager_v1` | ❌ | ✅ | No shared workspaces. KWin: `org_kde_plasma_virtual_desktop_management` (✅ v4) |
-| `ext_session_lock_manager_v1` | ❌ | ✅ | No GPUI lock screen on KWin: QML greeter instead (Phase 3) |
+| `ext_session_lock_manager_v1` | ❌ | ✅ | No GPUI lock screen on KWin: QML greeter instead (Phase 4) |
 | `ext_idle_notifier_v1` | ✅ v2 | ✅ v2 | Shared |
 | `zwp_idle_inhibit_manager_v1` | ✅ | ✅ | Shared (layer-surface behavior still to test; 0100 §2.8) |
 | `ext_data_control_manager_v1` | ✅ | ✅ | **Clipboard history is portable** (0100 §2.2) |
@@ -207,6 +207,7 @@ Your real session is KWin Wayland (`wayland-1`) with XWayland on `:0`. The GPU c
   - niri: `niri msg action screenshot-screen`, with `screenshot-path` set in a throwaway `-c` config.
 - **Input (solved in Phase 0):** `zee-dev-input` (`crates/dev-input`) clicks, moves and presses keys from scripts. KWin: `org_kde_kwin_fake_input` (pointer + keys). niri: `zwlr_virtual_pointer_v1` (pointer only). With screenshots, this makes popup and menu behavior testable without a person at the mouse.
 - **UI tests (Phase 1):** `script/ui-test [kwin|niri|all] [scenario…]` runs each `tests/ui/<name>.sh` against a fresh zee in a nested session: KWin with 2 outputs at 1280×720, scale 1.25; niri with 1 output at scale 1. Scenarios click and type through `zee-dev-input` and **assert on zee's log** (`expect`/`reject` per `step`). zee logs stable lines for this: `panel ready: display=… x= y= w= h=` and `menu opened/closed: display=…`. The run fails on a missed expectation, a panic, a Wayland protocol error, or zee exiting. Screenshots land in `target/ui-test/<compositor>/<scenario>/` for a person (or agent) to look at; they're at physical size, 1.25× on KWin. The API is in `script/ui-test-driver`'s header. Run it before committing UI changes.
+- **Parallel runs (several worktrees or agents at once) are fine:** each nested KWin gets its own socket (`zee-kwin-<pid>`), niri picks a free `wayland-N`, and each session has its own D-Bus bus and throwaway home. There are no X display numbers involved. Each worktree has its own `target/`, so its first build compiles everything (several minutes); later ones are incremental. Several nested sessions plus builds load the machine, so a timing-sensitive step that fails once should be rerun before you chase it.
 - **Headless runs (agent/CI):** `kwin_wayland --virtual` needs no display at all. Not needed so far, since the nested windows work; revisit for CI.
 - The Xvfb `:99` fallback isn't needed.
 - **Component gallery:** a plain GPUI window (no layer-shell) showing shell components, for fast iteration on styling. It runs on the real session.
@@ -295,21 +296,25 @@ Also confirmed: Zed's `[patch.crates-io]` entries for `calloop`, `async-process`
   - zbus 5 (the version GPUI already pulls in), first used for KWin's Night Light (in the KWin backend, since it's compositor-specific). Night Light is a **required** backend feature, with a gamma-ramp implementation for niri; see `0100-system-tray.md`.
 - Session integration: start the shell in a Plasma session in place of `plasmashell`. Decide between a KWin-only session and one that keeps other Plasma services. For each piece, record whether Plasma or we provide it: SNI watcher (kded), PowerDevil, polkit agent, portal backend, Klipper (must not run alongside our clipboard history).
 
-**Phase 2: Launcher + notifications**
-- Launcher in Zed command-palette style: desktop entries, fuzzy match, actions.
-- Notification daemon + popups + history.
-- Entry points the compositor can call (a CLI or D-Bus `toggle-launcher`) — **don't grab global keys** (§4).
+**Order (decided 2026-12-15):** Phase 2, then the niri backend (Phase 3) so niri doesn't fall behind, then Phase 4. Phase 1's session-integration step stays open; it was deliberately pushed behind the window list and Alt-Tab.
 
-**Phase 3: Lock screen + OSD + polish**
+**Phase 2: Launcher, window list, Alt-Tab**
+- **Entry points (built first, shared):** `zee msg <command>` calls the running zee over D-Bus (`io.github.paradigmpost.Zee`, `Run(command)`; `crates/shell/src/commands.rs`). Features register named commands. Compositor keybindings call these; zee **doesn't grab global keys** (§4).
+- **Launcher** in Zed command-palette style: desktop entries, fuzzy match, launch.
+- **Window list:** a panel dropdown to switch between open windows (most recently focused first; `Snapshot::windows_by_recency`).
+- **Alt-Tab:** a GPUI switcher overlay on both compositors, in most-recently-used order, without thumbnails. The compositor binds Alt+Tab to a zee command; the overlay takes the keyboard and commits on Alt release. A themed QML layout for KWin's own switcher is an unaccepted alternative: `0400-kwin-qml-alt-tab.md`.
+
+**Phase 3: niri backend**
+- Implement `NiriBackend` windows and workspaces from niri's IPC event stream (Night Light already works through `wlr-gamma-control`).
+- Fix any portability leaks found. The guardrail should mean there are few. Turn the UI tests that say `requires kwin` on for niri.
+
+**Phase 4: Lock screen, OSDs, notifications, polish**
 - **Lock screen, per compositor** (decided 2026-12-14, after the Phase 0 finding that KWin 6.8 doesn't offer `ext-session-lock-v1`):
   - **KWin:** a **QML lock screen** for KWin's own locker (`kscreenlocker`), shipped as the lock-screen part of a Plasma look-and-feel package (`contents/lockscreen/LockScreen.qml`). It's themed from the §3.1 token export, the same way as the §6 overview. KWin keeps doing the locking, authentication (PAM) and multi-monitor coverage; we only supply the visuals. This needs the theme-export step, so build it before this.
   - **niri:** GPUI on `ext-session-lock-v1`. Patch it into our GPUI fork (§3.1) and try to get it merged upstream. Authentication via PAM is on us here.
   - Keep the two looking alike: same layout, same tokens. Like the overview, the lock screen is a per-compositor plug-in point.
-- Volume / brightness OSDs, power menu, settings for theme and density.
-
-**Phase 4: niri backend**
-- Implement `NiriBackend` (IPC event stream and/or shared protocols).
-- Fix any portability leaks found. The guardrail should mean there are few.
+- Notifications: daemon, popups, history. Moved out of Phase 2 into its own plan: `0300-notifications.md`.
+- Volume / brightness OSDs, power menu, settings for theme and density, typography polish (IBM Plex Sans at large sizes).
 
 **Later:** system tray & quick-settings applets (`0100-system-tray.md`), then network/Bluetooth/battery/media (`0200-extra-tray-applets.md`); overview / Exposé, window animations, thumbnails (§6).
 

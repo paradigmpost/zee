@@ -11,6 +11,10 @@
 //!   down [BUTTON]   press
 //!   up [BUTTON]     release
 //!   key CODE        press + release an evdev keycode (1 = Esc, 28 = Enter, 108 = Down); KWin only
+//!   keydown CODE    press and hold (released when the device goes away: hold across
+//!   keyup CODE        other actions with `exec` in the same invocation); KWin only
+//!   type TEXT       type ASCII letters, digits, space and -./_ (US layout); KWin only
+//!   exec CMD        run `sh -c CMD` and wait for it, e.g. `zee msg …` while Alt is held
 //!   sleep MS
 //!
 //! `--extent` is the size of the whole output layout in logical pixels. The
@@ -129,6 +133,28 @@ impl Device {
     }
 }
 
+const KEY_LEFTSHIFT: u32 = 42;
+
+/// Evdev keycode for an ASCII character on a US layout, and whether it needs Shift.
+fn keycode(c: char) -> Result<(u32, bool)> {
+    const LETTERS: [u32; 26] = [
+        30, 48, 46, 32, 18, 33, 34, 35, 23, 36, 37, 38, 50, 49, 24, 25, 16, 19, 31, 20, 22, 47, 17,
+        45, 21, 44,
+    ];
+    Ok(match c {
+        'a'..='z' => (LETTERS[(c as u8 - b'a') as usize], false),
+        'A'..='Z' => (LETTERS[(c as u8 - b'A') as usize], true),
+        '1'..='9' => (2 + (c as u8 - b'1') as u32, false),
+        '0' => (11, false),
+        ' ' => (57, false),
+        '-' => (12, false),
+        '_' => (12, true),
+        '.' => (52, false),
+        '/' => (53, false),
+        other => bail!("can't type {other:?}"),
+    })
+}
+
 fn button(name: Option<&str>) -> Result<u32> {
     Ok(match name {
         None | Some("left") => BTN_LEFT,
@@ -209,6 +235,38 @@ fn main() -> Result<()> {
                 flush(&mut queue)?;
                 thread::sleep(Duration::from_millis(30));
                 device.key(code, false)?;
+            }
+            "keydown" | "keyup" => {
+                let code: u32 = it.next().context("keydown/keyup CODE")?.parse()?;
+                device.key(code, step == "keydown")?;
+            }
+            "type" => {
+                let text = it.next().context("type TEXT")?;
+                for c in text.chars() {
+                    let (code, shift) = keycode(c)?;
+                    if shift {
+                        device.key(KEY_LEFTSHIFT, true)?;
+                    }
+                    device.key(code, true)?;
+                    flush(&mut queue)?;
+                    thread::sleep(Duration::from_millis(20));
+                    device.key(code, false)?;
+                    if shift {
+                        device.key(KEY_LEFTSHIFT, false)?;
+                    }
+                    flush(&mut queue)?;
+                    thread::sleep(Duration::from_millis(20));
+                }
+            }
+            "exec" => {
+                let command = it.next().context("exec CMD")?;
+                flush(&mut queue)?;
+                let status = std::process::Command::new("sh")
+                    .args(["-c", command])
+                    .status()?;
+                if !status.success() {
+                    bail!("exec {command:?}: {status}");
+                }
             }
             "sleep" => {
                 let ms: u64 = it.next().context("sleep MS")?.parse()?;

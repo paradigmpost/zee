@@ -1,9 +1,9 @@
-//! zee: a Zed-styled Wayland desktop shell.
+//! zee: a Zed-styled Wayland desktop shell (plans/0000-gpui-shell.md).
 //!
-//! Phase 0 spike (plans/0000-gpui-shell.md §5): one layer-shell panel per
-//! output, rendered with Zed's `ui` components and the built-in theme, with a
-//! grabbed xdg_popup menu anchored under a panel button.
+//!   zee                 run the shell
+//!   zee msg <command>   run a command in the running shell (commands.rs)
 
+mod commands;
 mod compositor;
 mod icons;
 mod panel;
@@ -19,7 +19,31 @@ use gpui_platform::application;
 use crate::{icons::Icons, panel::Panel, theme_settings::ShellThemeSettings};
 
 fn main() {
-    env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info")).init();
+    env_logger::Builder::from_env(
+        env_logger::Env::default().default_filter_or("info,zbus=warn,tracing=warn"),
+    )
+    .init();
+
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    match args
+        .iter()
+        .map(String::as_str)
+        .collect::<Vec<_>>()
+        .as_slice()
+    {
+        [] => {}
+        ["msg", command] => {
+            if let Err(err) = commands::send(command) {
+                eprintln!("zee msg {command}: {err:#}");
+                std::process::exit(1);
+            }
+            return;
+        }
+        _ => {
+            eprintln!("usage: zee [msg <command>]");
+            std::process::exit(2);
+        }
+    }
 
     application()
         .with_assets(Icons::default())
@@ -28,6 +52,7 @@ fn main() {
             theme::set_theme_settings_provider(Box::new(ShellThemeSettings::new()), cx);
             menu::init();
             bind_menu_keys(cx);
+            commands::init(cx);
             compositor::Compositor::init(cx);
             tray::Tray::init(cx);
 

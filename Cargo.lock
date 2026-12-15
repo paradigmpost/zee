@@ -6669,6 +6669,7 @@ name = "zee"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "async-channel",
  "chrono",
  "env_logger",
  "gpui",
@@ -6678,6 +6679,7 @@ dependencies = [
  "menu",
  "theme",
  "ui",
+ "zbus 5.19.0",
  "zee_backend_kwin",
  "zee_backend_niri",
  "zee_core",
