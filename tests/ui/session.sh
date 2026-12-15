@@ -1,4 +1,4 @@
-# Session integration (session/): zee's KWin script, which zee sessions load
+# Session integration (plasma/session/): zee's KWin script, which zee sessions load
 # at runtime (zee-kwin.js). The nested KWin has no global shortcuts
 # (kglobalaccel), so this checks that the script loads and that its D-Bus call
 # reaches zee; the shortcut swap itself (zee-session-kwin) needs a real Plasma
@@ -41,13 +41,13 @@ expect_info() {
 
 step kwin-script-calls-zee
 script="$dir/zee-kwin-test.js"
-{ cat "$ROOT/session/zee-kwin.js"; echo 'run("ping");'; } >"$script"
+{ cat "$ROOT/plasma/session/zee-kwin.js"; echo 'run("ping");'; } >"$script"
 load_script "$script" zee-kwin-test
 expect 'command: ping'
 unload_script zee-kwin-test
 
 step title-bar-hidden-when-maximized
-load_script "$ROOT/session/zee-kwin.js" zee-kwin
+load_script "$ROOT/plasma/session/zee-kwin.js" zee-kwin
 window Framed --decorations server
 window Own --decorations client
 shot 0-windows
@@ -91,7 +91,7 @@ step restore-gives-frames-back
 on_window Framed 'w.setMaximize(true, true);'
 expect_info Framed noBorder true
 unload_script zee-kwin
-load_script "$ROOT/session/zee-kwin-restore.js" zee-kwin-restore
+load_script "$ROOT/plasma/session/zee-kwin-restore.js" zee-kwin-restore
 expect_info Framed noBorder false
 unload_script zee-kwin-restore
 on_window Framed 'w.setMaximize(false, false);'
@@ -100,7 +100,7 @@ step setting-off
 # The setting lives in the script's own kwinrc section.
 kwriteconfig6 --file "$XDG_CONFIG_HOME/kwinrc" --group Script-zee-kwin --key hideMaximizedTitleBars false
 qdbus6 org.kde.KWin /KWin org.kde.KWin.reconfigure >/dev/null
-load_script "$ROOT/session/zee-kwin.js" zee-kwin
+load_script "$ROOT/plasma/session/zee-kwin.js" zee-kwin
 on_window Framed 'w.setMaximize(true, true);'
 expect_info Framed maximizeHorizontal 2
 sleep 0.3

@@ -34,7 +34,7 @@ Decided 2026-12-14, after Phase 0 found that KWin 6.8 doesn't offer `ext-session
 ## 3. OSDs and media keys
 
 - Volume and brightness OSDs: an overlay layer surface, Zed-styled, on the focused output.
-- **Volume keys:** in Plasma, plasma-pa inside plasmashell handles them, so a zee session has none until zee does. zee needs a PipeWire/Pulse volume service (shared with the tray's sound applet, `0100`) and KWin shortcuts for the media keys (add them to `session/zee-kwin.js`; on niri, `binds` calling `zee msg`).
+- **Volume keys:** in Plasma, plasma-pa inside plasmashell handles them, so a zee session has none until zee does. zee needs a PipeWire/Pulse volume service (shared with the tray's sound applet, `0100`) and KWin shortcuts for the media keys (add them to `plasma/session/zee-kwin.js`; on niri, `binds` calling `zee msg`).
 - **Brightness:** PowerDevil still handles the keys in a zee session; show an OSD from its D-Bus signals (`org.kde.Solid.PowerManagement.Actions.BrightnessControl` `brightnessChanged`). On niri, brightness and its keys are ours (see `0100`).
 
 ## 4. Desktop background — done (2026-12-15)

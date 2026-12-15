@@ -53,13 +53,13 @@ Behavior that only makes sense with zee as the shell goes in zee's KWin script (
 ## 1. Hide title bars when maximized (zee sessions only) — done (2026-12-15)
 
 Built as described below:
-- `session/zee-kwin.js`, plus `zee-kwin-restore.js` run once by `restore`.
-- The helper is now `session/zee-session-kwin`. The installer removes the old `zee-session-shortcuts` and `zee-shortcuts.js`.
+- `plasma/session/zee-kwin.js`, plus `zee-kwin-restore.js` run once by `restore`.
+- The helper is now `plasma/session/zee-session-kwin`. The installer removes the old `zee-session-shortcuts` and `zee-shortcuts.js`.
 - `tests/ui/session.sh` covers it on nested KWin. `zee-dev-window --decorations server|client` gives test windows a KWin title bar or their own.
 - KWin has no hook for a script being unloaded, so `restore` runs `zee-kwin-restore.js`. It gives every fully maximized, borderless window its frame back.
 
 
-- **Where:** the KWin script that zee sessions load at runtime. Today it's `session/zee-kwin.js`, loaded by `zee-session-kwin take` and unloaded by `restore`. It grows into zee's KWin extension (`zee-kwin.js`), and the helper script is renamed to match.
+- **Where:** the KWin script that zee sessions load at runtime. Today it's `plasma/session/zee-kwin.js`, loaded by `zee-session-kwin take` and unloaded by `restore`. It grows into zee's KWin extension (`zee-kwin.js`), and the helper script is renamed to match.
 - **How:** watch every window's maximize state, and set `window.noBorder` while it's fully maximized. Undo that when it's un-maximized, and for every window when the script is unloaded.
   - Only touch windows that have a KWin title bar (frame taller than the client area), and remember which ones zee changed, so a window made borderless on purpose stays that way.
   - Half-screen tiling keeps its title bar.
