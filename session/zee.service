@@ -16,7 +16,8 @@ ExecStartPost=-%h/.local/bin/zee-session-shortcuts take
 ExecStopPost=-%h/.local/bin/zee-session-shortcuts restore
 Type=dbus
 BusName=io.github.paradigmpost.Zee
-Restart=on-failure
+# Always: zee never exits on purpose, so any exit is one to recover from.
+Restart=always
 Slice=session.slice
 TimeoutSec=40sec
 

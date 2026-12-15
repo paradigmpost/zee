@@ -305,6 +305,10 @@ Also confirmed: Zed's `[patch.crates-io]` entries for `calloop`, `async-process`
     - `zee.service` (enabled into `plasma-core.target`) runs only when `ZEE_SESSION` equals the login's `XDG_SESSION_ID`; a drop-in skips `plasmashell` in exactly that case. `startplasma` exports its whole environment, `XDG_SESSION_ID` included, at every login, so a marker left in the user manager by an earlier zee login never matches a later normal one: every login gets exactly one shell (checked for all four cases of the two variables).
     - Shortcuts: KDE keeps one shortcut configuration for all sessions, so a zee session borrows keys. `zee-session-shortcuts take` (after zee starts) loads `zee-shortcuts.js` into KWin at runtime (Meta+Space → `launcher`; KWin's global shortcuts call zee's D-Bus `Run`), saves KWin's "Walk Through Windows" bindings, and moves Alt+Tab / Alt+Shift+Tab to zee's switcher (KWin keeps Meta+Tab). `restore` gives them back exactly as saved, after zee stops, and also before plasmashell starts in a normal login, in case a zee session ended uncleanly.
     - `tests/ui/session.sh` checks that the KWin script loads and reaches zee. The rest needs a real login.
+    - **First real login (2026-12-15)** found three bugs, now fixed:
+      - SDDM's greeter runs as the `sddm` user. It can't read a private home directory, so `TryExec` names `startplasma-wayland`, not `zee-session`.
+      - plasmashell is the one that tells KSplash the "desktop" stage is done. Without it the splash stayed up until its timeout. zee now sends that stage after its first panel is ready (`splash.rs`), with `NoAutoStart` so it never starts a splash itself.
+      - A VT switch removes every output. zee closed its last windows, and GPUI's default quit mode then ended the app. zee now uses `QuitMode::Explicit`, and `zee.service` has `Restart=always`.
   - **Plasma pieces, and who provides them in a zee session:**
 
     | Piece | Unit / where | zee session |

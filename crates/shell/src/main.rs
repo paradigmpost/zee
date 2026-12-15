@@ -12,6 +12,7 @@ mod launcher;
 mod notifications;
 mod panel;
 mod popover;
+mod splash;
 mod switcher;
 mod text_input;
 mod theme_settings;
@@ -20,7 +21,7 @@ mod window_list;
 
 use std::{cell::RefCell, collections::HashMap, rc::Rc};
 
-use gpui::{App, DisplayEvent, DisplayId, KeyBinding, WindowHandle};
+use gpui::{App, DisplayEvent, DisplayId, KeyBinding, QuitMode, WindowHandle};
 use gpui_platform::application;
 
 use crate::{icons::Icons, panel::Panel, theme_settings::ShellThemeSettings};
@@ -54,6 +55,9 @@ fn main() {
 
     application()
         .with_assets(Icons::default())
+        // A shell outlives its windows: when every output goes away (a VT
+        // switch, monitors asleep), its panels close and must come back.
+        .with_quit_mode(QuitMode::Explicit)
         .run(move |cx: &mut App| {
             theme::init(theme::LoadThemes::JustBase, cx);
             theme::set_theme_settings_provider(Box::new(ShellThemeSettings::new()), cx);
@@ -121,6 +125,7 @@ impl Panels {
                         name.as_deref().unwrap_or("?"),
                     );
                 }
+                splash::desktop_ready();
                 // The display may have gone away while the window was opening.
                 if let Some(slot) = panels.0.borrow_mut().get_mut(&id) {
                     *slot = Some(handle);
