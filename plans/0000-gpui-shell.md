@@ -1,6 +1,6 @@
 # 0000 — GPUI Shell (`zee`)
 
-Status: plan (scoping done; Phase 0 next)
+Status: Phase 0 done (2026-12-15); Phase 1 next
 Written: 2026-12-14
 Follow-on plans: [`0100-system-tray.md`](0100-system-tray.md), [`0200-extra-tray-applets.md`](0200-extra-tray-applets.md)
 
@@ -273,7 +273,7 @@ A KWin-only nicety is allowed if it's behind a capability flag, degrades cleanly
 3. **Popups have a fixed size** (from `window_bounds`), and the transparent area beyond the menu still takes clicks. Phase 1: measure the content and resize the popup (GPUI repositions popups on resize).
 4. Harmless log noise when a popup closes: `scheduling follow-up frame … window not found`.
 
-Also confirmed: Zed's `[patch.crates-io]` entries for `calloop`, `async-task`, `async-process` and `khronos-egl` are in our dependency tree at v1.32, so we mirror them (§3.1).
+Also confirmed: Zed's `[patch.crates-io]` entries for `calloop`, `async-process` and `khronos-egl` are in our dependency tree, so we mirror them (§3.1; `async-task` dropped at v1.33.0-pre).
 
 **Phase 1: Panel (KWin)**
 - Per-output top bar: workspace indicator, focused window title, clock, tray, quick settings.
@@ -290,7 +290,7 @@ Also confirmed: Zed's `[patch.crates-io]` entries for `calloop`, `async-task`, `
 **Phase 3: Lock screen + OSD + polish**
 - **Lock screen, per compositor** (decided 2026-12-14, after the Phase 0 finding that KWin 6.8 doesn't offer `ext-session-lock-v1`):
   - **KWin:** a **QML lock screen** for KWin's own locker (`kscreenlocker`), shipped as the lock-screen part of a Plasma look-and-feel package (`contents/lockscreen/LockScreen.qml`). It's themed from the §3.1 token export, the same way as the §6 overview. KWin keeps doing the locking, authentication (PAM) and multi-monitor coverage; we only supply the visuals. This needs the theme-export step, so build it before this.
-  - **niri:** GPUI on `ext-session-lock-v1`. Patch GPUI for it, after the v1.33 switch to the separate GPUI repo (§3.1), and try to get it merged upstream. Authentication via PAM is on us here.
+  - **niri:** GPUI on `ext-session-lock-v1`. Patch it into our GPUI fork (§3.1) and try to get it merged upstream. Authentication via PAM is on us here.
   - Keep the two looking alike: same layout, same tokens. Like the overview, the lock screen is a per-compositor plug-in point.
 - Volume / brightness OSDs, power menu, settings for theme and density.
 
@@ -318,7 +318,7 @@ Design the shell so "overview" is a **per-compositor plug-in point** from the st
 
 Resolved 2026-12-14:
 - Name: **`zee`**. Layout: Cargo workspace (§3).
-- Pinning: Zed stable release tags, bumped on demand (§3.1). If Zed's internal API churn becomes painful, revisit, but forking stays a last resort.
+- Pinning: superseded 2026-12-15 by thin forks tracking Zed pre-releases (§3.1).
 - License: GPL-3.0-or-later, following Zed's layout (§3.4).
 
 ## 8. References
