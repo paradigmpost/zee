@@ -2,7 +2,19 @@
 
 Status: **Done** (2026-12-15). Phases 0–3 are built, and "Plasma (zee)" works on a real login. Everything left lives in the follow-on plans.
 Written: 2026-12-14
-Follow-on plans: [`0001`](0001-lock-osd-polish.md) lock screen/OSDs/desktop/polish (next), [`0002`](0002-upstreaming.md) upstreaming, [`0003`](0003-overview-animations.md) overview/animations, [`0004`](0004-shell-leftovers.md) small leftovers (activation tokens, closing windows, CI, accessibility), [`0100`](0100-system-tray.md) tray, [`0200`](0200-extra-tray-applets.md) more applets, [`0300`](0300-notifications.md) notifications, [`0400`](0400-kwin-qml-alt-tab.md) QML Alt-Tab (unaccepted), [`0500`](0500-settings.md) settings, [`0600`](0600-popover-sizing.md) popover sizing, [`0700`](0700-multi-monitor.md) several monitors on real hardware, [`0800`](0800-title-bars.md) title bars
+Follow-on plans:
+- [`0001`](0001-lock-osd-polish.md) lock screen/OSDs/desktop/polish (next),
+- [`0002`](0002-upstreaming.md) upstreaming,
+- [`0003`](0003-overview-animations.md) overview/animations,
+- [`0004`](0004-shell-leftovers.md) small leftovers (activation tokens, closing windows, CI, accessibility),
+- [`0100`](0100-system-tray.md) tray,
+- [`0200`](0200-extra-tray-applets.md) more applets,
+- [`0300`](0300-notifications.md) notifications,
+- [`0400`](0400-kwin-qml-alt-tab.md) QML Alt-Tab (unaccepted),
+- [`0500`](0500-settings.md) settings,
+- [`0600`](0600-popover-sizing.md) popover sizing,
+- [`0700`](0700-multi-monitor.md) several monitors on real hardware,
+- [`0800`](0800-title-bars.md) title bars
 
 ## 1. What we're building
 
