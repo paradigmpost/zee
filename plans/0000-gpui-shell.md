@@ -1,8 +1,8 @@
 # 0000 — GPUI Shell (`zee`)
 
-Status: Phases 0–1 done except Phase 1's session integration; Phase 2 in progress (2026-12-15)
+Status: Phases 0–3 done (2026-12-15). Phase 1's session integration is built; its first real login is still to do. Phase 4 and later work live in their own plans.
 Written: 2026-12-14
-Follow-on plans: [`0100-system-tray.md`](0100-system-tray.md), [`0200-extra-tray-applets.md`](0200-extra-tray-applets.md)
+Follow-on plans: [`0001`](0001-lock-osd-polish.md) lock screen/OSDs/desktop/polish (next), [`0002`](0002-upstreaming.md) upstreaming, [`0003`](0003-overview-animations.md) overview/animations, [`0100`](0100-system-tray.md) tray, [`0200`](0200-extra-tray-applets.md) more applets, [`0300`](0300-notifications.md) notifications, [`0400`](0400-kwin-qml-alt-tab.md) QML Alt-Tab (unaccepted), [`0500`](0500-settings.md) settings, [`0600`](0600-popover-sizing.md) popover sizing
 
 ## 1. What we're building
 
@@ -10,7 +10,7 @@ A Wayland desktop shell (panel, launcher, notifications, lock screen, OSDs) buil
 
 - **First target compositor: KWin** (Plasma 6). We replace `plasmashell` and keep KWin.
 - **Second target: niri.** It isn't built yet, but it must stay reachable. Every design decision is checked against it (see §4).
-- **Deferred:** the overview / Exposé / Activities-style window spread and custom window animations (see §6).
+- **Deferred:** the overview / Exposé / Activities-style window spread and custom window animations (`0003`).
 
 ## 2. Non-goals (for now)
 
@@ -113,7 +113,7 @@ Every shell surface is a **wlr-layer-shell** surface, which GPUI supports upstre
 | Notifications | overlay | Also the org.freedesktop.Notifications D-Bus server |
 | OSD (volume, brightness) | overlay | |
 | Panel popovers (quick settings, tray menus, calendar) | overlay, on-demand keyboard | Anchored under a panel icon on the correct output. See §3.6 |
-| Lock screen | — | **KWin:** a QML `kscreenlocker` greeter themed from the token export (not GPUI; see Phase 4). **niri:** GPUI on `ext-session-lock-v1`, which GPUI doesn't support yet: patch GPUI. |
+| Lock screen | — | **KWin:** a QML `kscreenlocker` greeter themed from the token export (not GPUI; see `0001`). **niri:** GPUI on `ext-session-lock-v1`, which GPUI doesn't support yet: patch GPUI. |
 | Wallpaper (optional) | background | |
 
 ### 3.3 Compositor data (backend trait)
@@ -136,7 +136,7 @@ Use protocols both compositors share when possible; use a compositor-specific AP
 | Workspaces | ext-workspace-v1 | plasma virtual-desktop protocol / D-Bus | niri IPC |
 | Lock | ext-session-lock-v1 | — | — |
 | Idle | ext-idle-notify-v1 | — | — |
-| Window thumbnails | (deferred, see §6) | KDE screencast + PipeWire | — |
+| Window thumbnails | (deferred, `0003`) | KDE screencast + PipeWire | — |
 
 **Verified 2026-12-14 (Phase 0).** Globals advertised to an ordinary, unsandboxed client (`wl-paste`) on KWin 6.8.3 (the live session) and niri 26.04 (nested, winit backend):
 
@@ -146,7 +146,7 @@ Use protocols both compositors share when possible; use a compositor-specific AP
 | `ext_foreign_toplevel_list_v1` | ❌ | ✅ | No shared window list. KWin: `org_kde_plasma_window_management` (✅ v21) |
 | `zwlr_foreign_toplevel_manager_v1` | ❌ | ✅ v3 | (same) |
 | `ext_workspace_manager_v1` | ❌ | ✅ | No shared workspaces. KWin: `org_kde_plasma_virtual_desktop_management` (✅ v4) |
-| `ext_session_lock_manager_v1` | ❌ | ✅ | No GPUI lock screen on KWin: QML greeter instead (Phase 4) |
+| `ext_session_lock_manager_v1` | ❌ | ✅ | No GPUI lock screen on KWin: QML greeter instead (`0001`) |
 | `ext_idle_notifier_v1` | ✅ v2 | ✅ v2 | Shared |
 | `zwp_idle_inhibit_manager_v1` | ✅ | ✅ | Shared (layer-surface behavior still to test; 0100 §2.8) |
 | `ext_data_control_manager_v1` | ✅ | ✅ | **Clipboard history is portable** (0100 §2.2) |
@@ -297,9 +297,32 @@ Also confirmed: Zed's `[patch.crates-io]` entries for `calloop`, `async-process`
     - `focused_window` and `workspaces_on(output)` are already shaped for niri's per-output workspaces. The panel still passes `None` until GPUI exposes output connector names.
 - `SystemServices` with `zbus` (§3.5), starting with whatever quick settings needs first.
   - zbus 5 (the version GPUI already pulls in), first used for KWin's Night Light (in the KWin backend, since it's compositor-specific). Night Light is a **required** backend feature, with a gamma-ramp implementation for niri; see `0100-system-tray.md`.
-- Session integration: start the shell in a Plasma session in place of `plasmashell`. Decide between a KWin-only session and one that keeps other Plasma services. For each piece, record whether Plasma or we provide it: SNI watcher (kded), PowerDevil, polkit agent, portal backend, Klipper (must not run alongside our clipboard history).
+- Session integration: start the shell in a Plasma session in place of `plasmashell`. **Built 2026-12-15; not yet tried on a real login** (see "First login" below).
+  - **Decided: keep Plasma's services, replace only the shell.** Plasma 6 starts each piece as a systemd user unit (`plasma-core.target`, `plasma-workspace.target`), so an opt-in session swaps `plasma-plasmashell.service` for `zee.service` and keeps everything else. The normal "Plasma (Wayland)" login is unchanged.
+  - **How** (`session/`, installed by `script/install-session`; `--uninstall` removes it):
+    - The login screen gets "Plasma (zee)" (`/usr/share/wayland-sessions/zee-plasma.desktop`, the one root step; the installer prints it). It runs `zee-session`, which sets `ZEE_SESSION=$XDG_SESSION_ID` and runs `startplasma-wayland` as usual.
+    - `zee.service` (enabled into `plasma-core.target`) runs only when `ZEE_SESSION` equals the login's `XDG_SESSION_ID`; a drop-in skips `plasmashell` in exactly that case. `startplasma` exports its whole environment, `XDG_SESSION_ID` included, at every login, so a marker left in the user manager by an earlier zee login never matches a later normal one: every login gets exactly one shell (checked for all four cases of the two variables).
+    - Shortcuts: KDE keeps one shortcut configuration for all sessions, so a zee session borrows keys. `zee-session-shortcuts take` (after zee starts) loads `zee-shortcuts.js` into KWin at runtime (Meta+Space → `launcher`; KWin's global shortcuts call zee's D-Bus `Run`), saves KWin's "Walk Through Windows" bindings, and moves Alt+Tab / Alt+Shift+Tab to zee's switcher (KWin keeps Meta+Tab). `restore` gives them back exactly as saved, after zee stops, and also before plasmashell starts in a normal login, in case a zee session ended uncleanly.
+    - `tests/ui/session.sh` checks that the KWin script loads and reaches zee. The rest needs a real login.
+  - **Plasma pieces, and who provides them in a zee session:**
 
-**Order (decided 2026-12-15):** Phase 2, then the niri backend (Phase 3) so niri doesn't fall behind, then Phase 4. Phase 1's session-integration step stays open; it was deliberately pushed behind the window list and Alt-Tab.
+    | Piece | Unit / where | zee session |
+    |---|---|---|
+    | KWin, global shortcuts (kglobalaccel is in KWin) | `plasma-kwin_wayland` | Plasma |
+    | Session manager, logout dialog (Ctrl+Alt+Del) | `plasma-ksmserver` | Plasma |
+    | SNI watcher, other kded modules | `plasma-kded6` | Plasma (zee has no SNI host yet: tray icons don't show; `0100`) |
+    | Power management, brightness keys | `plasma-powerdevil` | Plasma (its brightness OSD was drawn by plasmashell: none) |
+    | Polkit agent | `plasma-polkit-agent` | Plasma |
+    | Portals | `plasma-xdg-desktop-portal-kde` | Plasma |
+    | Lock screen | KWin + kscreenlocker | Plasma (themed QML later, `0001`) |
+    | KRunner | `plasma-krunner` (D-Bus activated) | Plasma, if bound; zee's launcher on Meta+Space |
+    | Panels, desktop, wallpaper | plasmashell | **zee panels; no wallpaper yet** (`0001`) |
+    | Notifications server | plasmashell | **none until `0300`** |
+    | Volume keys and OSD (plasma-pa) | plasmashell | **none until `0001`** |
+    | Clipboard history (Klipper) | plasmashell | none (so no clash with ours later, `0100`) |
+  - **First login (to do by hand):** `script/install-session`, run the printed `sudo` command, log out, pick "Plasma (zee)". Check: zee's panels, Meta+Space, Alt+Tab, Meta+Tab still giving KWin's switcher, `journalctl --user -u zee -b`. Log out, log into normal Plasma and check plasmashell and Alt+Tab are back. If anything goes wrong, from a TTY or the normal session: `~/.local/bin/zee-session-shortcuts restore` then `script/install-session --uninstall`.
+
+**Order (decided 2026-12-15):** Phase 2, then the niri backend (Phase 3) so niri doesn't fall behind, then Phase 1's session integration, then Phase 4 (`0001`).
 
 **Phase 2: Launcher, window list, Alt-Tab**
 - **Entry points (built first, shared):** `zee msg <command>` calls the running zee over D-Bus (`io.github.paradigmpost.Zee`, `Run(command)`; `crates/shell/src/commands.rs`). Features register named commands. Compositor keybindings call these; zee **doesn't grab global keys** (§4).
@@ -325,35 +348,23 @@ Also confirmed: Zed's `[patch.crates-io]` entries for `calloop`, `async-process`
 - Portability leaks found and fixed: popover keyboard focus (the panel asks for focus while a popover is open), popover sizing on niri (GPUI fork), and the window-list button showing "Windows" while niri reports no focused window during a popover.
 - Every UI scenario runs on niri. KWin-only steps: minimizing, virtual desktops via D-Bus, held-Alt switcher steps and popup keyboard steps (virtual-keyboard limits, §3.7).
 - **To check on a real niri (TTY):** gamma Night Light; keyboard navigation in panel popovers; holding Alt in the switcher.
-- Popover width: content is laid out within the popup's current width, so a popover grows only to its content's minimum width (the window list sets one). Measuring natural width needs an unconstrained layout pass; later.
+- Popover width: a popover grows only to its content's minimum width (the window list sets one). Not a blocker; its own plan: `0600-popover-sizing.md`.
 
-**Phase 4: Lock screen, OSDs, notifications, polish**
-- **Lock screen, per compositor** (decided 2026-12-14, after the Phase 0 finding that KWin 6.8 doesn't offer `ext-session-lock-v1`):
-  - **KWin:** a **QML lock screen** for KWin's own locker (`kscreenlocker`), shipped as the lock-screen part of a Plasma look-and-feel package (`contents/lockscreen/LockScreen.qml`). It's themed from the §3.1 token export, the same way as the §6 overview. KWin keeps doing the locking, authentication (PAM) and multi-monitor coverage; we only supply the visuals. This needs the theme-export step, so build it before this.
-  - **niri:** GPUI on `ext-session-lock-v1`. Patch it into our GPUI fork (§3.1) and try to get it merged upstream. Authentication via PAM is on us here.
-  - Keep the two looking alike: same layout, same tokens. Like the overview, the lock screen is a per-compositor plug-in point.
-- Notifications: daemon, popups, history. Moved out of Phase 2 into its own plan: `0300-notifications.md`.
-- Volume / brightness OSDs, power menu, settings for theme and density, typography polish (IBM Plex Sans at large sizes).
+**Phase 4: Lock screen, OSDs, notifications, polish** — moved to [`0001-lock-osd-polish.md`](0001-lock-osd-polish.md) (notifications: [`0300-notifications.md`](0300-notifications.md)).
 
-**Later:** system tray & quick-settings applets (`0100-system-tray.md`), then network/Bluetooth/battery/media (`0200-extra-tray-applets.md`); overview / Exposé, window animations, thumbnails (§6).
+**Later:** system tray & quick-settings applets (`0100-system-tray.md`), then network/Bluetooth/battery/media (`0200-extra-tray-applets.md`); overview / Exposé, window animations, thumbnails (`0003`); upstreaming our fork patches (`0002`).
 
 ## 6. Deferred: overview, Exposé, window animations
 
-These need code inside the compositor, so the approach differs per compositor:
-
-- **KWin:** write the overview as a **QML KWin effect** (Plasma 6 declarative effects: `metadata.json` + `contents/ui/main.qml`; `WindowHeap` from `org.kde.kwin.private.effects` arranges the windows). Window animations are also KWin effects. Style them with the theme-export tokens from §3.1. This isn't GPUI, so the look is matched by hand.
-- **niri:** use niri's built-in overview, themed through config, plus custom GLSL shaders for open/close/resize. A custom overview means forking niri (Rust/Smithay) and adding a private protocol so the GPUI shell draws controls around compositor-rendered thumbnails.
-- **Overview drawn by GPUI itself** (portable in theory): needs live window capture. KWin has declined the standard `ext-image-copy-capture-v1` and uses KDE screencast + PipeWire instead, and GPUI has no way on Linux to display dmabuf/PipeWire frames. Treat this as research, not a plan.
-
-Design the shell so "overview" is a **per-compositor plug-in point** from the start, even though nothing fills it yet.
+Moved to [`0003-overview-animations.md`](0003-overview-animations.md).
 
 ## 7. Open questions
 
-- How much of Plasma to keep in the session (kded, PowerDevil, polkit agent, portal backend).
-- Contribute layer-shell fixes and session-lock (needed for niri only) to upstream GPUI vs. carry patches.
+- Contribute fixes and session-lock (needed for niri only) to upstream GPUI vs. carry patches: see `0002`.
 - Accessibility: GPUI's AccessKit status on Linux, and whether niri's and KWin's screen-reader support covers layer-shell surfaces.
 
-Resolved 2026-12-14:
+Resolved:
+- How much of Plasma to keep: all of it except plasmashell (2026-12-15, Phase 1 session integration).
 - Name: **`zee`**. Layout: Cargo workspace (§3).
 - Pinning: superseded 2026-12-15 by thin forks tracking Zed pre-releases (§3.1).
 - License: GPL-3.0-or-later, following Zed's layout (§3.4).

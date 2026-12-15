@@ -1,0 +1,8 @@
+#!/bin/sh
+# zee-session: a Plasma session with zee as the shell (plans/0000 Phase 1).
+# The display manager runs this (zee-plasma.desktop). It marks the session with
+# its own logind session id; the systemd user units compare the two, so a
+# marker left behind (the user manager can outlive a session) never applies to
+# a later, normal Plasma login: startplasma exports the new XDG_SESSION_ID.
+export ZEE_SESSION="${XDG_SESSION_ID:?zee-session: XDG_SESSION_ID is unset}"
+exec /usr/lib/plasma-dbus-run-session-if-needed /usr/bin/startplasma-wayland

@@ -1,0 +1,24 @@
+# zee as the shell of a Plasma session, in place of plasma-plasmashell.service.
+# Runs only in sessions started by zee-session (ZEE_SESSION = this login's
+# XDG_SESSION_ID); in any other Plasma login it is skipped.
+[Unit]
+Description=zee shell
+PartOf=graphical-session.target
+After=plasma-kwin_wayland.service plasma-ksmserver.service
+StartLimitIntervalSec=60s
+StartLimitBurst=3
+
+[Service]
+ExecCondition=/bin/sh -c 'test -n "$$ZEE_SESSION" && test "$$ZEE_SESSION" = "$$XDG_SESSION_ID"'
+ExecStart=%h/.local/bin/zee
+# Keyboard shortcuts for this session only; given back when zee stops.
+ExecStartPost=-%h/.local/bin/zee-session-shortcuts take
+ExecStopPost=-%h/.local/bin/zee-session-shortcuts restore
+Type=dbus
+BusName=io.github.paradigmpost.Zee
+Restart=on-failure
+Slice=session.slice
+TimeoutSec=40sec
+
+[Install]
+WantedBy=plasma-core.target

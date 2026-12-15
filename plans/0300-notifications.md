@@ -1,6 +1,6 @@
 # 0300 — Notifications
 
-Status: **planned for 0000 Phase 4.** Split out of Phase 2 on 2026-12-15; it has nothing to do with the launcher.
+Status: **planned with `0001` (formerly 0000 Phase 4).** Split out of Phase 2 on 2026-12-15; it has nothing to do with the launcher.
 Related: `0100-system-tray.md` §1 (history list, unread badge, Do Not Disturb in the tray), §4 (shared service state).
 
 ## What

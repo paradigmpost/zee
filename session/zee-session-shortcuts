@@ -1,0 +1,99 @@
+#!/bin/sh
+# zee-session-shortcuts take|restore
+#
+# Global shortcuts for a zee session (plans/0000 Phase 1, session integration).
+# KDE keeps one shortcut configuration for every session, so a zee session
+# borrows keys and gives them back:
+#
+#   take     load the zee KWin script (zee-shortcuts.js: Meta+Space = launcher),
+#            save KWin's "Walk Through Windows" bindings, move Alt+Tab and
+#            Alt+Shift+Tab from them to zee's switcher. KWin keeps Meta+Tab.
+#   restore  give the keys back exactly as saved and unload the script.
+#
+# zee.service runs `take` after zee starts and `restore` after it stops. If a
+# zee session ends without that (a crash, power loss), the next normal Plasma
+# login runs `restore` before plasmashell starts (plasmashell-zee.conf).
+# Both are no-ops when there is nothing to do.
+set -u
+
+STATE="${XDG_STATE_HOME:-$HOME/.local/state}/zee"
+SAVED="$STATE/kwin-shortcuts.saved"
+SCRIPT="${XDG_DATA_HOME:-$HOME/.local/share}/zee/zee-shortcuts.js"
+PLUGIN=zee-shortcuts
+
+# Qt key codes (QKeyCombination::toCombined), as kglobalaccel reports them.
+ALT_TAB=150994945        # Alt+Tab
+ALT_SHIFT_TAB=184549377  # Alt+Shift+Tab (Alt+Backtab)
+
+KWIN_ACTIONS="Walk Through Windows|Walk Through Windows (Reverse)"
+
+kglobalaccel() { busctl --user call org.kde.kglobalaccel /kglobalaccel org.kde.KGlobalAccel "$@"; }
+kwin_scripting() { busctl --user call org.kde.KWin /Scripting org.kde.kwin.Scripting "$@"; }
+
+# Keys of KWin action $2 (friendly name $3), as busctl prints a(ai) without the
+# signature, e.g. "2 4 150994945 0 0 0 4 285212673 0 0 0".
+keys_of() { kglobalaccel shortcutKeys as 4 kwin "$1" KWin "$2" | sed 's/^a(ai) //'; }
+# Sets KWin-component action $1 (friendly name $2) to keys $3 (same format).
+# shellcheck disable=SC2086 # $3 is a list of words on purpose
+set_keys() { kglobalaccel setForeignShortcutKeys 'asa(ai)' 4 kwin "$1" KWin "$2" $3 >/dev/null; }
+
+# Drops Alt+Tab and Alt+Shift+Tab from a key list.
+without_alt_tab() {
+    echo "$1" | awk -v a="$ALT_TAB" -v b="$ALT_SHIFT_TAB" '{
+        i = 2; n = 0; out = ""
+        for (s = 0; s < $1; s++) {
+            len = $i; seq = ""
+            for (k = 0; k <= len; k++) seq = seq " " $(i + k)
+            if (!(len == 4 && ($(i + 1) == a || $(i + 1) == b) && $(i + 2) == 0)) { out = out seq; n++ }
+            i += len + 1
+        }
+        print n out
+    }'
+}
+
+take() {
+    if [ "$(kwin_scripting isScriptLoaded s "$PLUGIN")" != "b true" ]; then
+        kwin_scripting loadScript ss "$SCRIPT" "$PLUGIN" >/dev/null || exit 1
+        kwin_scripting start >/dev/null
+        sleep 0.5 # let the script register its shortcuts
+    fi
+    mkdir -p "$STATE"
+    # Keep an existing save: it is the original, from before an unclean end.
+    if [ ! -s "$SAVED" ]; then
+        tmp="$SAVED.tmp"
+        : >"$tmp"
+        old_ifs=$IFS; IFS='|'
+        for action in $KWIN_ACTIONS; do
+            printf '%s\t%s\n' "$action" "$(keys_of "$action" "$action")" >>"$tmp"
+        done
+        IFS=$old_ifs
+        mv "$tmp" "$SAVED"
+    fi
+    while IFS="$(printf '\t')" read -r action keys; do
+        set_keys "$action" "$action" "$(without_alt_tab "$keys")"
+    done <"$SAVED"
+    set_keys zee-switcher-next "zee: Next window" "1 4 $ALT_TAB 0 0 0"
+    set_keys zee-switcher-previous "zee: Previous window" "1 4 $ALT_SHIFT_TAB 0 0 0"
+}
+
+restore() {
+    if [ -s "$SAVED" ]; then
+        # Free the keys first, then hand them back.
+        set_keys zee-switcher-next "zee: Next window" 0 2>/dev/null
+        set_keys zee-switcher-previous "zee: Previous window" 0 2>/dev/null
+        ok=1
+        while IFS="$(printf '\t')" read -r action keys; do
+            set_keys "$action" "$action" "$keys" || ok=0
+        done <"$SAVED"
+        [ "$ok" = 1 ] && rm -f "$SAVED"
+    fi
+    if [ "$(kwin_scripting isScriptLoaded s "$PLUGIN" 2>/dev/null)" = "b true" ]; then
+        kwin_scripting unloadScript s "$PLUGIN" >/dev/null
+    fi
+}
+
+case "${1:-}" in
+    take) take ;;
+    restore) restore ;;
+    *) echo "usage: zee-session-shortcuts take|restore" >&2; exit 2 ;;
+esac

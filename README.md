@@ -14,12 +14,15 @@ script/nested kwin --outputs 2    # or: script/nested niri
 script/ui-test                    # scripted UI tests on nested KWin and niri
 ```
 
+As your real shell: `script/install-session` adds an opt-in "Plasma (zee)" login (plan 0000 Phase 1); `--uninstall` removes it.
+
 `script/nested` runs zee in a nested compositor with its own D-Bus session. Scripted input and screenshots: plan 0000 §3.7. System packages for building and running: [`SYS_DEPS.md`](SYS_DEPS.md).
 
 ## Gotchas
 
 - **Zed and GPUI come from our forks** (`paradigmpost/zed`, `paradigmpost/gpui`, branch `zee-trunk`; the Zed fork depends on the GPUI fork); see plan 0000 §3.1. `Cargo.lock` pins their commits: after pushing to a fork, run `cargo update -p gpui -p ui`.
 - **`[patch.crates-io]` mirrors Zed's.** Cargo ignores a dependency's `[patch]`, so re-sync ours from Zed's `Cargo.toml` on every Zed bump.
+- **Never run a nested compositor except through `script/nested`:** it gives the session a throwaway home; otherwise nested KWin rewrites your real `~/.config`.
 - **Arch's `rust` package is the toolchain** (no rustup), so `rust-toolchain.toml` is documentation. A compiler upgrade rebuilds everything.
 
 ## Licensing

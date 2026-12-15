@@ -27,7 +27,7 @@ Out of scope here: network, Bluetooth, battery and media (MPRIS) aren't in use o
 Legend: 🟢 portable (shared D-Bus or shared protocol) · 🟡 needs a per-compositor capability (must be flagged per 0000 §4) · ⚠ verify before relying on it.
 
 ### 2.1 Notifications 🟢
-- We become the `org.freedesktop.Notifications` server. This is its own plan: `0300-notifications.md` (0000 Phase 4). The tray part is the history list, the unread badge and a **Do Not Disturb** toggle.
+- We become the `org.freedesktop.Notifications` server. This is its own plan: `0300-notifications.md` (`0001`). The tray part is the history list, the unread badge and a **Do Not Disturb** toggle.
 - Support actions, inline reply (KDE extension `x-kde-reply-*` hints; ⚠ check whether Discord uses them), images (`image-data` hint is raw ARGB, so it needs a GPUI image-from-pixels path), urgency, `transient`, `resident`.
 - DND should also respect inhibitions from `org.freedesktop.Notifications.Inhibit` (KDE extension) / portal, so fullscreen video and screen sharing silence popups.
 - Only one process can own the name. If we keep part of Plasma, make sure `plasmashell` (which owns it today) isn't running.
@@ -41,7 +41,7 @@ Legend: 🟢 portable (shared D-Bus or shared protocol) · 🟡 needs a per-comp
 
 ### 2.3 Sound 🟢
 - PipeWire. Either `pipewire-rs` (native, best fidelity) or libpulse via `pipewire-pulse` (simpler, well-trodden). Decide when we get there. Lean toward the native API.
-- Output/input device picker, master volume and mute, per-application streams, mic mute. The volume OSD (0000 Phase 4) shares this service.
+- Output/input device picker, master volume and mute, per-application streams, mic mute. The volume OSD (`0001`) shares this service.
 
 ### 2.4 Brightness & color
 - **Screen brightness 🟢.** Internal panel: write through logind `org.freedesktop.login1.Session.SetBrightness` (no root needed), and read `/sys/class/backlight`. External monitors: DDC/CI (`ddcutil` / `libddcutil`), which is slow, so debounce it. Keyboard backlight: UPower `KbdBacklight`.
@@ -115,7 +115,7 @@ Legend: 🟢 portable (shared D-Bus or shared protocol) · 🟡 needs a per-comp
    - `OnDemand` keyboard focus.
    **Prove this in Phase 0/1.** The quick-settings menu in Phase 1 needs it anyway.
 4. **Icons beyond Zed's UI set.** Tray and app icons need a **freedesktop icon-theme lookup** (`IconName` + theme + size + scale, SVG and PNG) and **raw ARGB pixmap → GPUI image**. This is separate from the Zed `IconName` question in 0000 §3.1, but the Phase 0 icon decision should leave room for it. **The theme lookup exists** (`crates/shell/src/app_icons.rs`, used by the launcher, window list and Alt-Tab); raw pixmaps are still to do.
-5. **Shared OSD + service state.** The volume and brightness OSDs (0000 Phase 4) read the same service entities as the tray popovers. Don't build the OSDs with private state.
+5. **Shared OSD + service state.** The volume and brightness OSDs (`0001`) read the same service entities as the tray popovers. Don't build the OSDs with private state.
 6. **Config.** Ordering and visibility of tray items (shown / hidden-in-overflow / disabled), per item, like Plasma's "Entries" settings.
 
 ## 4. What the initial build must keep in mind

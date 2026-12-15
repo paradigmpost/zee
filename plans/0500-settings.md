@@ -1,6 +1,6 @@
 # 0500 — Settings
 
-Status: **later.** A list of things to make configurable once a settings system exists (0000 Phase 4 already mentions settings for theme and density). The defaults below are what ships today.
+Status: **later.** A list of things to make configurable once a settings system exists (`0001` §6 already mentions settings for theme and density). The defaults below are what ships today.
 
 ## Alt-Tab (`switcher.rs`)
 - Which windows: all workspaces (default) or only the current one; per output or all outputs.

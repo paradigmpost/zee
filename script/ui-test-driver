@@ -19,11 +19,13 @@
 #   window TITLE            open a test window (zee-dev-window); closed at the end
 #   close_window TITLE      close it
 #   requires COMPOSITOR     skip the rest of the scenario on other compositors
+#   ROOT                    the repository root
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
 COMPOSITOR="$1"; OUT="$2"; shift 2
-BIN="$(pwd)/target/debug"
+ROOT="$(pwd)"
+BIN="$ROOT/target/debug"
 results="$OUT/results"
 : >"$results"
 

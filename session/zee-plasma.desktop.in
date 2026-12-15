@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Exec=@BINDIR@/zee-session
+TryExec=@BINDIR@/zee-session
+DesktopNames=KDE
+Name=Plasma (zee)
+Comment=Plasma services with zee as the shell
