@@ -201,6 +201,7 @@ Your real session is KWin Wayland (`wayland-1`) with XWayland on `:0`. The GPU c
 - **Main approach: nested compositors** running as windows inside the real session, each with its own D-Bus session so they don't clash with the real KWin's bus names:
 
   `script/nested kwin [--outputs N] [--size WxH]` / `script/nested niri [--config FILE]` (niri's winit backend opens as a window in the session).
+  ⚠ **Each nested session gets its own throwaway `HOME` and XDG dirs** (`target/nested-home/`). Without that, nested KWin and the daemons it starts **write to the real `~/.config`**. On 2026-12-15 this added virtual desktops to `kwinrc`, virtual outputs to `kwinoutputconfig.json`, Spectacle's last-save location and recent files. Never run a nested compositor outside `script/nested`.
 - **Screenshots (solved in Phase 0):** inside a nested session, run the capture tool as a child of that session, so it talks to the nested compositor's D-Bus/socket:
   - KWin: `spectacle -b -n -f -o out.png` captures every nested output in one image. KWin authorizes Spectacle for its screenshot API.
   - niri: `niri msg action screenshot-screen`, with `screenshot-path` set in a throwaway `-c` config.

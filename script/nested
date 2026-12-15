@@ -31,12 +31,27 @@ fi
 
 [[ -n "${WAYLAND_DISPLAY:-}" ]] || { echo "needs a running Wayland session" >&2; exit 1; }
 
+# Isolate the session from the real desktop's files: a nested KWin (and what
+# it starts: kglobalaccel, Spectacle, keyring daemons…) otherwise reads and
+# *writes* the user's ~/.config (virtual desktops, output layouts, shortcuts,
+# recent files). Each run gets a fresh home under target/.
+nested_home="$(pwd)/target/nested-home/$compositor-$$"
+find "$(pwd)/target/nested-home" -mindepth 1 -maxdepth 1 -empty -delete 2>/dev/null || true
+rm -rf "$nested_home"
+mkdir -p "$nested_home"/{config,data,state,cache}
+export HOME="$nested_home"
+export XDG_CONFIG_HOME="$nested_home/config"
+export XDG_DATA_HOME="$nested_home/data"
+export XDG_STATE_HOME="$nested_home/state"
+export XDG_CACHE_HOME="$nested_home/cache"
+trap 'rm -rf "$nested_home"' EXIT
+
 # Quote the command for the compositor's own "run this" argument.
 cmd=$(printf '%q ' "$@")
 
 case "$compositor" in
     kwin)
-        exec dbus-run-session -- kwin_wayland \
+        dbus-run-session -- kwin_wayland \
             --socket "zee-kwin-$$" \
             --width "${size%x*}" --height "${size#*x}" \
             --output-count "$outputs" \
@@ -45,7 +60,7 @@ case "$compositor" in
         ;;
     niri)
         # Nested niri uses the winit backend; its config's outputs don't apply.
-        exec dbus-run-session -- niri ${config:+--config "$config"} -- sh -c "$cmd"
+        dbus-run-session -- niri ${config:+--config "$config"} -- sh -c "$cmd"
         ;;
     *)
         echo "unknown compositor: $compositor (kwin|niri)" >&2; exit 2 ;;
