@@ -112,7 +112,7 @@ impl Background {
             app_id: Some("zee".to_string()),
             window_background: WindowBackgroundAppearance::Opaque,
             kind: WindowKind::LayerShell(LayerShellOptions {
-                namespace: "zee-background".to_string(),
+                namespace: "desktop".to_string(),
                 layer: Layer::Background,
                 anchor: Anchor::all(),
                 // Under the panel too, not beside it.

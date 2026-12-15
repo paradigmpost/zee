@@ -1,6 +1,6 @@
 # 0006 — zee's shell surfaces show up in KWin's window search
 
-Status: **open, small.** Found 2026-12-15 (`0003`'s findings); checked on nested KWin 6.8.3 the same day.
+Status: **done (2026-12-15), no upstream change needed.** Found 2026-12-15 (`0003`'s findings); checked on nested KWin 6.8.3 and 6.8.4.
 
 ## What happens
 
@@ -15,12 +15,19 @@ From `getWindowInfo`, all four have `resourceClass: zee`, `caption: ""`, `type: 
 
 Impact: small. zee's launcher doesn't use KRunner, so these only show when someone runs KRunner (still installed, and bound to Alt+Space by default) and types "zee", or a tool built on the runner. Activating one does nothing useful.
 
-## Options
+## Cause and fix (2026-12-15)
 
-1. **Fix KWin's runner upstream (preferred).** It should skip windows that skip the taskbar or switcher, or layer-shell windows outright, as the task switcher does. ⚠ Read `src/plugins/windowsrunner/` in KWin first: check what it filters today and whether there's a reason it doesn't use the skip flags.
-2. **Work around it in zee:** nothing on the client side changes how KWin's runner matches a layer surface, short of renaming zee's app id, which would only hide it from the search "zee". Not worth it.
-3. On `0005`'s logins without Plasma, KRunner isn't started at all. That makes this a "Plasma (zee)" issue, unless something else uses the runner.
+KWin's runner (`src/plugins/krunner-integration/windowsrunnerinterface.cpp`, unchanged on master) already lists only normal windows (`isNormalWindow()`). The bug was zee's: KWin types a layer surface by its **namespace** (`scopeToType` in `src/layershellv1window.cpp`): `desktop`, `dock`, `notification`, `critical-notification`, `on-screen-display`, `tooltip`, `dialog`, `splash`, `utility`; anything else is Normal. zee's `zee-background` and `zee-panel` were Normal windows to KWin, hence `type: 0` above.
+
+Fix: the background's namespace is `desktop` and the panel's `dock`. `tests/ui/window-search.sh` checks that `Match "zee"` returns nothing.
+
+That also makes KWin treat them as what they are everywhere else that looks at window types (Show Desktop, effects that draw the desktop window as the background).
+
+Left, not needed for the search:
+- The launcher and switcher (`zee-launcher`, `zee-switcher`) are still Normal while open. Short-lived, and they're focused while open, so a search can't run then.
+- Notifications and the OSD could be `notification` and `on-screen-display`, which KWin's popup effects animate; try when there's a reason.
+- On niri the namespace is only a name for layer rules (`layer-rule` `match namespace=`): `desktop` and `dock` no longer say "zee". If that matters, pick the namespace per compositor.
 
 ## Done when
 
-- KWin's window search doesn't return zee's surfaces (upstream fix merged, or carried until it is), and `tests/ui/` checks it: `Match "zee"` on `/WindowsRunner` returns nothing while zee is running with no windows of its own.
+- ~~KWin's window search doesn't return zee's surfaces, and `tests/ui/` checks it.~~ Done 2026-12-15.

@@ -72,7 +72,7 @@ impl Panel {
             app_id: Some("zee".to_string()),
             window_background: WindowBackgroundAppearance::Opaque,
             kind: WindowKind::LayerShell(LayerShellOptions {
-                namespace: "zee-panel".to_string(),
+                namespace: "dock".to_string(),
                 layer: Layer::Top,
                 anchor: Anchor::TOP | Anchor::LEFT | Anchor::RIGHT,
                 exclusive_zone: Some(px(PANEL_HEIGHT)),
