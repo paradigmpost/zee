@@ -11,6 +11,8 @@ use gpui::{
 };
 use ui::{ContextMenu, prelude::*};
 
+use crate::popover::{self, FitToContent};
+
 const PANEL_HEIGHT: f32 = 32.;
 
 /// The panel menu's lifecycle. Opening a window is asynchronous in GPUI;
@@ -109,7 +111,8 @@ impl Panel {
             titlebar: None,
             window_bounds: Some(WindowBounds::Windowed(Bounds {
                 origin: point(px(0.), px(0.)),
-                size: Size::new(px(240.), px(180.)),
+                // A guess; FitToContent corrects it after the first layout.
+                size: FitToContent::outer_size(Size::new(px(200.), px(120.))),
             })),
             window_background: WindowBackgroundAppearance::Transparent,
             kind: WindowKind::AnchoredPopup(PopupOptions {
@@ -231,6 +234,7 @@ impl Render for Panel {
 /// The root view of the popup window: hosts a Zed `ContextMenu`.
 struct MenuPopup {
     menu: Entity<ContextMenu>,
+    fit: FitToContent,
     _subscription: Subscription,
 }
 
@@ -242,9 +246,11 @@ impl MenuPopup {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
+        let max_height = popover::max_height(display_id, cx);
         let menu = ContextMenu::build(window, cx, move |menu, _, _| {
             let nl = night_light.clone();
-            menu.header(format!("Display {display_id:?}"))
+            menu.max_height(max_height)
+                .header(format!("Display {display_id:?}"))
                 .toggleable_entry(
                     "Night Light",
                     night_light.get(),
@@ -285,13 +291,14 @@ impl MenuPopup {
 
         Self {
             menu,
+            fit: FitToContent::new(),
             _subscription: subscription,
         }
     }
 }
 
 impl Render for MenuPopup {
-    fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
-        div().size_full().child(self.menu.clone())
+    fn render(&mut self, window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+        self.fit.wrap(self.menu.clone(), window)
     }
 }

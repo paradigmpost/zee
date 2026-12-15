@@ -32,6 +32,12 @@ click $(( OUT_X[0] + OUT_W[0] / 2 )) $(( OUT_H[0] / 2 ))
 expect 'menu closed'
 shot 4-outside
 
+step click-just-below
+# The popup is sized to the menu: a click 20 px below its last row is outside.
+click $gear_x $gear_y
+click $entry_x $(( entry_y + 40 ))
+expect 'menu closed'
+
 step gear-toggles
 click $gear_x $gear_y
 click $gear_x $gear_y

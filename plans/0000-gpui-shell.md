@@ -57,7 +57,7 @@ Names are provisional; split further only when a crate gets unwieldy.
 ### 3.1 UI layer
 
 - **Thin forks, tracking Zed pre-releases.** Decision 2026-12-15 (replaces "pin to stable tags, no forks"). zee depends on our forks as Cargo git dependencies, both on branch **`zee-trunk`**. Cargo.lock pins the exact commits.
-  - **`paradigmpost/zed` `zee-trunk`** = a Zed **pre-release** tag (now **`v1.33.0-pre`**) plus one commit that points its GPUI dependencies (`Cargo.toml` and `Cargo.lock`) at our GPUI fork, branch `zee-trunk`. We use `ui`, `theme`, `menu` (and their small closure: `ui_macros`, `component`, `icons`, `collections`, `syntax_theme`). Other Zed patches go here only if we need one.
+  - **`paradigmpost/zed` `zee-trunk`** = a Zed **pre-release** tag (now **`v1.33.0-pre`**) plus the Zed patch stack below, starting with one commit that points its GPUI dependencies (`Cargo.toml` and `Cargo.lock`) at our GPUI fork, branch `zee-trunk`. We use `ui`, `theme`, `menu` (and their small closure: `ui_macros`, `component`, `icons`, `collections`, `syntax_theme`). Other Zed patches go here only if we need one.
   - **`paradigmpost/gpui` `zee-trunk`** = the GPUI rev that Zed tag pins (now `72729192`), plus our patches on top. Because the Zed fork depends on it directly, there's exactly one GPUI and zee needs no `[patch]` for it (which would also make Cargo fetch upstream GPUI on every re-resolve). The Zed fork can also build Zed itself against our patches, which helps when testing them for upstream.
   - **Why pre-releases:** GPUI is moving fast on Linux/Wayland (layer-shell fixes landed days after v1.32), and a pre-release is about a week ahead of stable. That keeps our patch stack small.
   - **Bumping:** rebase GPUI's `zee-trunk` onto the rev the new tag pins (dropping patches that are now upstream) and push; rebase Zed's `zee-trunk` (the GPUI-retarget commit) onto the new tag, redo the `Cargo.lock` retarget against the new GPUI head, and push; re-sync zee's `[patch.crates-io]` from Zed's `Cargo.toml`; `cargo update -p gpui -p ui`; fix breakage. Do it on demand, never mid-feature.
@@ -69,6 +69,14 @@ Names are provisional; split further only when a crate gets unwieldy.
     |---|---|---|
     | gpui#301 "Preserve requested Wayland layer-shell dimensions" | cherry-picked (merged upstream 2026-12-10, after `72729192`) | Per-axis layer-surface sizes: 0 = compositor decides. Lets the panel request width 0 instead of computing it |
     | "Use xdg-output logical geometry for Wayland displays" | ours, based on zed#58106 (stale, and divides by the scale twice) | Display bounds under fractional scaling and rotated outputs. Unit-tested |
+    | "Give popup positioners the window geometry size on resize" | ours | A popup with a client inset (shadow margin) grew by twice the inset on every resize. Unit-tested |
+
+    **Zed patch stack** (same rule):
+
+    | Patch | Status | Fixes |
+    |---|---|---|
+    | "Use paradigmpost/gpui zee-trunk for GPUI" | ours, fork plumbing; never upstream | One GPUI without a `[patch]` in zee |
+    | "ui: Add ContextMenu::max_height" | ours | The menu caps itself at 75% of its *window*; in a popup sized to the menu that feeds back and shrinks it to a sliver |
 
   - Toolchain: Zed's `rust-toolchain.toml` channel for the tag (`1.100.0` at v1.33.0-pre).
   - **Mirrored `[patch.crates-io]`.** Cargo only applies `[patch]` from the top-level workspace, so Zed's patches don't reach us; we repeat the ones in our Linux dependency tree at Zed's revs:
@@ -266,7 +274,7 @@ A KWin-only nicety is allowed if it's behind a capability flag, degrades cleanly
 **GPUI v1.32 issues found**, and where they stand:
 1. **Display bounds were wrong under fractional scaling** (mode ÷ integer `wl_output.scale`; a 1280-wide output at 1.25 reported as 800, offset to x=640). Affects your real desktop (DP-7 at 1.25). ✅ **Fixed** by our xdg-output patch on `paradigmpost/gpui` (§3.1); the spike's second-connection workaround is deleted. To upstream.
 2. **Layer surfaces couldn't use width 0** ("stretch between anchors": `wp_viewport` protocol error). ✅ **Fixed** by gpui#301 (cherry-picked): the panel now requests width 0 and the compositor sizes it. Verified at 1.25 on KWin and on niri.
-3. **Popups have a fixed size** (from `window_bounds`), and the transparent area beyond the menu still takes clicks. Phase 1: measure the content and resize the popup (GPUI repositions popups on resize).
+3. **Popups had a fixed size** (from `window_bounds`), and the transparent area beyond the menu still took clicks. ✅ **Fixed** in Phase 1: `popover::FitToContent` measures the content after layout and resizes the popup, which GPUI re-anchors through `xdg_popup.reposition`. The popup keeps an 8 px transparent margin for the drop shadow, outside its window geometry and input region. This took two fork patches: a GPUI positioner fix and `ContextMenu::max_height` (§3.1). Tested by `tests/ui/menu.sh` (a click just below the menu counts as outside).
 4. Harmless log noise when a popup closes: `scheduling follow-up frame … window not found`.
 
 Also confirmed: Zed's `[patch.crates-io]` entries for `calloop`, `async-process` and `khronos-egl` are in our dependency tree, so we mirror them (§3.1; `async-task` dropped at v1.33.0-pre).

@@ -6,6 +6,7 @@
 
 mod icons;
 mod panel;
+mod popover;
 mod theme_settings;
 
 use std::{cell::RefCell, collections::HashMap, rc::Rc};
