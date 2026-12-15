@@ -1,9 +1,9 @@
 # 0001 — Lock screen, OSDs, desktop, polish (formerly 0000 Phase 4)
 
 Status: **next.** Moved out of `0000-gpui-shell.md` on 2026-12-15. Phases 0–3 of 0000 are done.
-Related: `0300-notifications.md` (notifications, also this phase), `0500-settings.md`, `0100-system-tray.md` §4 (shared service state for OSDs and tray).
+Related: `0300-notifications.md` (notifications: core done 2026-12-15), `0500-settings.md`, `0100-system-tray.md` §4 (shared service state for OSDs and tray).
 
-Order: the first-login check of the zee session (0000 Phase 1) comes first, because everything here is most useful once zee is the shell day to day. Then 1 → 2, while 3–6 can go in any order.
+Order: the first-login check of the zee session (0000 Phase 1) comes first, because everything here is most useful once zee is the shell day to day. Then 1 → 2, while 3, 5 and 6 can go in any order. §4 is done.
 
 ## 1. Theme-token export (prerequisite for 2)
 
@@ -22,9 +22,14 @@ Decided 2026-12-14, after Phase 0 found that KWin 6.8 doesn't offer `ext-session
 - **Volume keys:** in Plasma, plasma-pa inside plasmashell handles them, so a zee session has none until zee does. zee needs a PipeWire/Pulse volume service (shared with the tray's sound applet, `0100`) and KWin shortcuts for the media keys (add them to `session/zee-shortcuts.js`; on niri, `binds` calling `zee msg`).
 - **Brightness:** PowerDevil still handles the keys in a zee session; show an OSD from its D-Bus signals (`org.kde.Solid.PowerManagement.Actions.BrightnessControl` `brightnessChanged`). On niri, brightness and its keys are ours (see `0100`).
 
-## 4. Desktop background
+## 4. Desktop background — done (2026-12-15)
 
-plasmashell draws the wallpaper, so a zee session has a bare background. Add a background layer surface per output (image from settings; a solid theme color by default). Keep it cheap: draw once, redraw on output or setting changes only.
+`background.rs`: a Background-layer surface per output, under the panel. The image is `$ZEE_WALLPAPER` (a file or a wallpaper package), else Plasma's own setting (the first `org.kde.image` `Image=` in `plasma-org.kde.plasma.desktop-appletsrc`, so a zee login looks like the Plasma one), else the theme's background color. A package resolves to its smallest image covering the output (size × scale), else its largest; the image is cover-fitted. Clicks on it close zee's popovers: a grabbing popup is dismissed by the compositor only on clicks in other clients. Test: `tests/ui/background.sh` (pixel check).
+
+Left for later (with `0500` settings):
+- Reload when the setting changes (today: read once at start-up).
+- Per-output wallpapers (Plasma keeps one per containment/screen; we use the first), slideshows, fill modes other than cover, `images_dark` variants for dark mode.
+- On niri, Plasma's config may not exist: `$ZEE_WALLPAPER` or the color until settings land.
 
 ## 5. Power menu
 

@@ -1,6 +1,20 @@
 # 0300 — Notifications
 
-Status: **planned with `0001` (formerly 0000 Phase 4).** Split out of Phase 2 on 2026-12-15; it has nothing to do with the launcher.
+Status: **core done (2026-12-15)**: `crates/shell/src/notifications.rs`, `tests/ui/notifications.sh`. Left: see "Not yet" below.
+
+## Done
+
+- Server: `Notify`, `CloseNotification`, `GetCapabilities` (`body`, `body-markup`, `actions`, `icon-static`), `GetServerInformation`; `ActionInvoked` and `NotificationClosed`, sent in order from one thread (apps stop listening at the close). zee requests the name with `DoNotQueue` and serves only if it's free: in a normal Plasma session plasmashell keeps it.
+- Cards: a top-right overlay (layer surface, `FitToContent`) on the focused output, newest on top, at most 5 shown. App icon (`app_icon`, the `image-path` hint, else `desktop-entry`/app name via `AppIcons`), app name, summary, body (markup stripped, entities decoded, 400 chars), action buttons, close button. Clicking a card runs its `default` action, else dismisses it; `resident` notifications stay after an action. `replaces_id` updates in place.
+- Timeouts: as sent; `-1` → 5 s (low) / 8 s (normal); critical never expires. Hovering pauses (2 s grace after).
+- `zee msg notifications-clear` dismisses all (bindable).
+
+## Not yet
+
+- History, unread badge, Do Not Disturb (with the tray, `0100` §1). Persisting history.
+- `ActivationToken` before `ActionInvoked` (XDG activation, so the app may raise its window; KWin may refuse focus without it).
+- `image-data` hints (raw pixels), sounds (`sound-file`/`sound-name`), `x-kde-urls` previews, inline replies, KDE job progress (`org.kde.JobViewServer`, file copies in Dolphin).
+- Which output: today the compositor's focused one when the stack opens; it stays there until the stack empties.
 Related: `0100-system-tray.md` §1 (history list, unread badge, Do Not Disturb in the tray), §4 (shared service state).
 
 ## What
