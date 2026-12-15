@@ -5,4 +5,9 @@
 # marker left behind (the user manager can outlive a session) never applies to
 # a later, normal Plasma login: startplasma exports the new XDG_SESSION_ID.
 export ZEE_SESSION="${XDG_SESSION_ID:?zee-session: XDG_SESSION_ID is unset}"
+# KWin's screen locker (kscreenlocker) draws its lock screen from the Plasma
+# shell package this names, as plasmashell would: zee's (plasma/session/shell,
+# plans/0001 §2). plasmashell doesn't run here; in case the user manager keeps
+# this for a later normal login, the plasmashell drop-in unsets it.
+export PLASMA_DEFAULT_SHELL=io.github.paradigmpost.zee
 exec /usr/lib/plasma-dbus-run-session-if-needed /usr/bin/startplasma-wayland

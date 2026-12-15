@@ -1,0 +1,12 @@
+{
+    "KPackageStructure": "Plasma/Shell",
+    "KPlugin": {
+        "Authors": [{ "Name": "zee" }],
+        "Description": "zee's lock screen, for KWin's screen locker (kscreenlocker)",
+        "Id": "io.github.paradigmpost.zee",
+        "License": "GPL-3.0-or-later",
+        "Name": "zee",
+        "Website": "https://github.com/paradigmpost/zee"
+    },
+    "X-Plasma-APIVersion": "2"
+}

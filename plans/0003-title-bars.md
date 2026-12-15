@@ -69,7 +69,7 @@ Built as described below:
 
 ## 2. A Zed look for KWin and GTK (after `0001` §1)
 
-Status (2026-12-15): color scheme and Aurorae decoration built; lock screen next (`0001` §2), then this section is done.
+Status (2026-12-15): built. The lock screen turned out not to belong here: Plasma 6 keeps it in the *shell* package, not the look-and-feel one, so it ships with the session (`0001` §2), and normal Plasma keeps Breeze's. The Global Theme "Zee" is colors, title bars and icons.
 - `plasma/theme/` is its own optional package, installed by `script/install-plasma-theme` into `~/.local/share` (`--uninstall`, `--dest`). Nothing is applied; you pick "Zee" in System Settings.
   - `generate` (python3, stdlib only) reads `zee export-theme`'s `tokens.json` and writes `color-schemes/Zee.colors`, `aurorae/themes/zee/` and `plasma/look-and-feel/io.github.paradigmpost.zee/`. Translucent token colors are flattened onto `background`, since neither format has alpha.
   - `aurorae/*.in` are templates (`$name` placeholders); `button.svg.in` becomes one SVG per button, with the glyphs in `generate`.
@@ -98,4 +98,4 @@ Per-app notes for the docs:
 ## Done when
 
 - §1: in a zee session on KWin, maximized windows with KWin title bars show none, and get them back when un-maximized; normal Plasma is unaffected. The setting persists and can be turned off.
-- §2: KWin's title bars use a Zed-styled decoration, and GTK apps' colors and buttons follow it through kde-gtk-config. Both are installable as one look-and-feel package with the lock screen.
+- §2: KWin's title bars use a Zed-styled decoration, and GTK apps' colors and buttons follow it through kde-gtk-config. Installable as one look-and-feel package (the lock screen ships with the session instead, `0001` §2).

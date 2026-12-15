@@ -26,6 +26,24 @@ Zed theme → a flat token file (colors, radii, spacing, fonts) that non-GPUI pa
 
 ## 2. Lock screen, per compositor
 
+**KWin: done (2026-12-15).** Built differently from the plan below, because Plasma 6 moved the lock screen out of the look-and-feel package:
+- **Where kscreenlocker looks:** its greeter (`/usr/lib/kscreenlocker_greet`, 6.8.3) loads `contents/lockscreen/LockScreen.qml` from a **Plasma shell package** (`Plasma/Shell`, `X-Plasma-APIVersion` ≥ 2), chosen like plasmashell's own shell: `PLASMA_DEFAULT_SHELL`, or `ShellPackage` in `plasmashellrc` `[Shell]` (both checked on nested KWin with probe packages). A package holding only `lockscreen/` is enough. Breeze's lives in `org.kde.plasma.desktop` (plasma-desktop); no look-and-feel package has one any more.
+- **So it's part of the session, not the theme:** `plasma/session/shell/` is the package `io.github.paradigmpost.zee`, installed by `script/install-session` with the tokens exported into `contents/lockscreen/theme/`. `zee-session` sets `PLASMA_DEFAULT_SHELL` to it. KWin inherits that and hands it to the greeter.
+  - Setting it globally would also switch plasmashell's shell in normal Plasma: plasmashell falls back to `org.kde.plasma.desktop` for what ours lacks (the structure plugin sets that fallback), but names its saved layout after the shell, so you'd get an empty desktop. So it's only set in zee sessions, and the plasmashell drop-in removes it (`UnsetEnvironment=PLASMA_DEFAULT_SHELL=io.github.paradigmpost.zee`, only our value) in case the user manager keeps it for a later normal login.
+  - Normal Plasma keeps Breeze's lock screen.
+- **The QML:** `LockScreen.qml` only reads the greeter's globals (`authenticator`, `kscreenlocker_userName`, `wallpaper`) and passes them to `LockScreenUi.qml`. That's needed: inside `LockScreenUi { authenticator: authenticator }` the name resolves to the item's own property. The UI: the greeter's wallpaper, blurred and dimmed; a large clock and the date; a card with the user's name, a password field, and a line for PAM's messages and errors (shakes on a wrong password). The flow follows Breeze's (6.8): `startAuthenticating()` every second while locked, `respond(password)`, `failed(0)` → message and retry, `succeeded()` → `Qt.quit()`, or an Unlock button when PAM succeeded without asking (no password set).
+- **Tests:**
+  - `tests/ui/lockscreen.sh` runs the real greeter (testing mode) on nested KWin with `PLASMA_DEFAULT_SHELL`, checks our QML loads with no warnings and PAM prompts, and renders every state with stand-ins as an ordinary window (`tests/lockscreen/Preview.qml`).
+  - `tests/lockscreen/preview` renders the same states offscreen, fast, but with the software renderer (no wallpaper blur).
+  - The real greeter can't be screenshot: KWin hides the screen from capture while it's up. And tests never type a password: `pam_faillock` would count a wrong one against the real account.
+- **Not yet:**
+  - The greeter's wallpaper is kscreenlocker's own setting (System Settings → Screen Locking → Appearance; `org.kde.image`, default "Next"), not the desktop's. Match zee's wallpaper (§4) with `0500`.
+  - ⚠ That Appearance page loads the shell package's `lockscreen/config.qml`, which ours doesn't have. Check what the page does in a zee session.
+  - Caps Lock warning, keyboard layout switcher, media controls, switching user, the other authenticators' UI (fingerprint, smartcard): Breeze has them; add as needed.
+  - Several monitors: the greeter makes one view per output (two `ready` lines with two nested outputs); check on real hardware with `0700`.
+
+Planned 2026-12-14 (KWin part superseded by the above):
+
 Decided 2026-12-14, after Phase 0 found that KWin 6.8 doesn't offer `ext-session-lock-v1`:
 - **KWin:** a **QML lock screen** for KWin's own locker (`kscreenlocker`), shipped as the lock-screen part of a Plasma look-and-feel package (`contents/lockscreen/LockScreen.qml`), the same package as `0003` §2's color scheme and decoration, themed from the token export. KWin keeps the locking, authentication (PAM) and multi-monitor coverage; we only supply the visuals.
 - **niri:** GPUI on `ext-session-lock-v1`. Patch it into our GPUI fork and try to get it merged upstream (`0002`). Authentication via PAM is on us here.

@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Renders zee's lock screen offscreen, one PNG per state, into OUT_DIR
+# (default target/lockscreen-preview), with the software renderer: no blur,
+# so the wallpaper state shows only the color. tests/ui/lockscreen.sh renders
+# the same states on the GPU in nested KWin. The real greeter can't be screenshot
+# (KWin hides the screen from capture while it's up), and must never be fed a
+# wrong password in a test: PAM's faillock would lock the account.
+#   tests/lockscreen/preview [OUT_DIR]
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+out=$(realpath -m "${1:-target/lockscreen-preview}")
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+cp -r plasma/session/shell/contents/lockscreen "$work/lockscreen"
+cargo run --quiet -p zee -- export-theme "$work/lockscreen/theme"
+cp tests/lockscreen/Preview.qml "$work/"
+# A wallpaper for the last state: any image of Plasma's, else none.
+img=$(find /usr/share/wallpapers -path '*/contents/images/*' \( -name '*.png' -o -name '*.jpg' \) 2>/dev/null | sort | head -1)
+if [[ -n "$img" ]]; then cp "$img" "$work/wallpaper.png"; fi
+mkdir -p "$out"
+QT_QPA_PLATFORM=offscreen QT_FORCE_STDERR_LOGGING=1 \
+    timeout 30 /usr/lib/qt6/bin/qml "$work/Preview.qml" -- "$out"
+ls "$out"/*.png

@@ -12,6 +12,7 @@
 #   ~/.local/bin/zee, zee-session, zee-session-kwin
 #   ~/.local/share/zee/zee-kwin.js, zee-kwin-restore.js   (KWin scripts, loaded per session)
 #   ~/.local/share/zee/theme/   (zee export-theme: tokens for non-GPUI parts, plans/0001 §1)
+#   ~/.local/share/plasma/shells/io.github.paradigmpost.zee/   (the lock screen, plans/0001 §2)
 #   ~/.config/systemd/user/zee.service      (enabled: plasma-core.target)
 #   ~/.config/systemd/user/plasma-plasmashell.service.d/zee.conf
 # The display manager only reads session files from system directories, so the
@@ -34,6 +35,7 @@ bin="$dest/.local/bin"
 share="$dest/.local/share/zee"
 units="$dest/.config/systemd/user"
 session_file=/usr/share/wayland-sessions/zee-plasma.desktop
+shell="$dest/.local/share/plasma/shells/io.github.paradigmpost.zee"
 systemctl_user() { (( dry )) || systemctl --user "$@"; }
 
 if (( uninstall )); then
@@ -45,8 +47,8 @@ if (( uninstall )); then
     rm -f "$bin/zee" "$bin/zee-session" "$bin/zee-session-kwin" "$share/zee-kwin.js" "$share/zee-kwin-restore.js" \
         "$bin/zee-session-shortcuts" "$share/zee-shortcuts.js" \
         "$units/zee.service" "$units/plasma-plasmashell.service.d/zee.conf"
-    rm -rf "$share/theme"
-    rmdir "$share" "$units/plasma-plasmashell.service.d" 2>/dev/null || true
+    rm -rf "$share/theme" "$shell"
+    rmdir "$share" "$units/plasma-plasmashell.service.d" "$(dirname "$shell")" "$dest/.local/share/plasma" 2>/dev/null || true
     systemctl_user daemon-reload
     echo "Removed. If you installed the session entry, also run:"
     echo "  sudo rm $session_file"
@@ -64,10 +66,16 @@ elif (( ! dry )); then
 fi
 install -m755 plasma/session/zee-session plasma/session/zee-session-kwin "$bin/"
 install -m644 plasma/session/zee-kwin.js plasma/session/zee-kwin-restore.js "$share/"
+# The lock screen: a Plasma shell package holding only lockscreen/, which
+# kscreenlocker loads in zee sessions (zee-session sets PLASMA_DEFAULT_SHELL).
+rm -rf "$shell"
+mkdir -p "$(dirname "$shell")"
+cp -r plasma/session/shell "$shell"
 # The dry run (--dest) doesn't build, so its zee may be too old to export.
 if (( ! dry )); then
     rm -rf "$share/theme"
     "$bin/zee" export-theme "$share/theme"
+    "$bin/zee" export-theme "$shell/contents/lockscreen/theme"
 fi
 # Before 2026-12-15 these were zee-session-shortcuts and zee-shortcuts.js.
 rm -f "$bin/zee-session-shortcuts" "$share/zee-shortcuts.js"

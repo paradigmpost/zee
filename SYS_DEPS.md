@@ -23,6 +23,7 @@ For the "Plasma (zee)" login (`script/install-session`). zee replaces only plasm
 | Package | Why |
 |---|---|
 | `plasma-workspace` | `startplasma-wayland`, which `zee-session` runs, and the Plasma services zee keeps (plan 0000 Phase 1). |
+| `ttf-ibm-plex` | Zed's UI font (IBM Plex Sans) for the lock screen, which is Qt QML, not GPUI (plan 0001 §2). |
 | `kde-gtk-config` | Syncs Plasma's appearance into GTK apps: colors, fonts, icons, cursor, the title-bar button layout and the KWin decoration's buttons. Without it GTK apps fall back to GNOME's defaults, e.g. Zen's title bar (plan 0003). |
 
 ### For the Plasma theme
@@ -55,4 +56,5 @@ Icons are compiled in (`lucide-static-svg`); there are no runtime asset files.
 | `spectacle` | Screenshots inside nested KWin (plan 0000 §3.7). |
 | `qt6-tools` | `qdbus6`: UI tests drive KWin over D-Bus (e.g. creating virtual desktops). |
 | `python-gobject`, `gtk3`, `gtk4`, `libadwaita` | `tests/ui/gtk-window`: GTK3 and libadwaita windows that draw their own title bar, for `tests/ui/plasma-theme.sh`. |
+| `qt6-declarative` | `qml`, which renders the lock screen in `tests/lockscreen/preview` and `tests/ui/lockscreen.sh`. |
 | `cargo-about` 0.8.2 (`cargo install`) | `script/generate-licenses`. |

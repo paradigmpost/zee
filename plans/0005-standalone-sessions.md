@@ -34,7 +34,7 @@ From the systemd user units a Plasma 6 login starts (`/usr/lib/systemd/user/plas
 | Shell (`plasmashell`) | **zee** | zee | zee |
 | Login splash (`ksplash`) | Plasma; zee ends it (`splash.rs`) | none | none |
 | Compositor, global shortcuts | KWin (kglobalaccel is inside it) | niri (its own key bindings) | KWin |
-| Lock screen | kscreenlocker, inside KWin; zee's QML theme (`0001` §2) | Ours, GPUI on `ext-session-lock-v1` (needs the GPUI patch, `0000`) | **kscreenlocker stays**: KWin 6.8 has no `ext-session-lock-v1` (checked: not in `libkwin`); locking is built in. zee's QML theme. ⚠ Check that the greeter finds a look-and-feel package's lock screen without plasma-workspace's session |
+| Lock screen | kscreenlocker, inside KWin; zee's QML theme (`0001` §2) | Ours, GPUI on `ext-session-lock-v1` (needs the GPUI patch, `0000`) | **kscreenlocker stays**: KWin 6.8 has no `ext-session-lock-v1` (checked: not in `libkwin`); locking is built in. zee's QML lock screen (`0001` §2). **Checked 2026-12-15:** the greeter loads it from a Plasma *shell* package named by `PLASMA_DEFAULT_SHELL`, which KWin passes on; the package structure comes from libplasma (a KWin dependency), not plasma-workspace, so it needs no Plasma session. |
 | Notifications server | **zee** (`0300`) | zee | zee |
 | Tray-icon watcher (SNI, kded's `statusnotifierwatcher`) | Plasma (kded) | Ours (`0100`) | Ours, same code |
 | X11 tray icons (`xembedsniproxy`) | Plasma | Drop, or run it standalone | Same |
