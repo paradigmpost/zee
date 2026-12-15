@@ -49,7 +49,20 @@ Decided 2026-12-14, after Phase 0 found that KWin 6.8 doesn't offer `ext-session
 - **niri:** GPUI on `ext-session-lock-v1`. Patch it into our GPUI fork and try to get it merged upstream (`0002`). Authentication via PAM is on us here.
 - Keep the two looking alike: same layout, same tokens. The lock screen is a per-compositor plug-in point, like the overview.
 
-## 3. OSDs and media keys
+## 3. OSDs and media keys — done (2026-12-15), except checks in a real session
+
+Built:
+- **OSD** (`crates/shell/src/osd.rs`): a pill at the bottom of the focused output (Overlay layer, 96 px up), an icon with a bar and percentage or a line of text; hides 1.5 s after the last change.
+- **Plasma's OSD service:** zee serves `org.kde.osdService` at `/org/kde/osdService` under the bus name `org.kde.plasmashell`, which Plasma's daemons call (plasmashell never runs in a zee session; if the name is taken, zee doesn't serve it). So PowerDevil's brightness keys show zee's OSD without PowerDevil-specific code: `screenBrightnessChanged(i s s i (iiii))` (6.8, per display) and `keyboardBrightnessChanged(i)`, read from PowerDevil's and plasma-workspace's source (`daemon/brightnessosdwidget.cpp`, `powerdevilscreenbrightnessagent.cpp`, `shell/osd.h`). Also the toggles (touchpad, Wi-Fi, Bluetooth, …), keyboard layout, power profile, `showText` and `hide`. Not `volumeChanged`: that's plasma-pa's, which lives in plasmashell.
+- **Volume** (`audio.rs`): `zee msg volume-up|volume-down|volume-mute|mic-mute` through `wpctl` (WirePlumber), 5% steps capped at 100%, then the OSD. `script/nested` sets `ZEE_AUDIO_FAKE` (an in-memory device): the nested session would reach the real PipeWire. The tray's sound applet (`0100`) will need live state, which wants a native PipeWire or Pulse client instead.
+- **Keys:** `zee-kwin.js` registers zee's four volume actions with no keys; `zee-session-kwin take` moves Plasma's audio applet's keys (kglobalaccel component `kmix`: `increase_volume`, `decrease_volume`, `mute`, `mic_mute`) to them, saving the originals in `~/.local/state/zee/kmix-shortcuts.saved`, and `restore` gives them back. With no `kmix` component (a fresh account), zee takes the standard keys. The small steps (Shift+Volume) and microphone volume stay with the applet: dead in a zee session for now.
+- **Test:** `tests/ui/osd.sh` on both compositors: the volume commands, and Plasma's OSD calls over D-Bus as PowerDevil makes them.
+- **Not yet:**
+  - The key swap can't run nested (no kglobalaccel): check in a real session that the volume keys work and that a normal login has them back on the applet.
+  - Media playback keys (play/pause, next; component `mediacontrol`, also inside plasmashell): with MPRIS, `0100`.
+  - On niri and `0005`'s logins without PowerDevil, brightness is zee's (`0100`).
+
+Planned 2026-12-14:
 
 - Volume and brightness OSDs: an overlay layer surface, Zed-styled, on the focused output.
 - **Volume keys:** in Plasma, plasma-pa inside plasmashell handles them, so a zee session has none until zee does. zee needs a PipeWire/Pulse volume service (shared with the tray's sound applet, `0100`) and KWin shortcuts for the media keys (add them to `plasma/session/zee-kwin.js`; on niri, `binds` calling `zee msg`).

@@ -12,8 +12,9 @@ What the machine itself needs, beyond the crates Cargo fetches: a starting point
 | `vulkan-icd-loader` + a Vulkan driver (`vulkan-intel`, `vulkan-radeon`, `nvidia-utils`, …) | GPUI renders with wgpu on Vulkan. |
 | `mesa` / `libglvnd` | EGL; wgpu loads it while probing backends. |
 | `dbus` (session bus) | Portals and accessibility (AccessKit/AT-SPI); later, every system service. |
-| `ttf-ibm-plex` | UI font: Zed's `.ZedSans` is IBM Plex Sans. |
+| `ttf-ibm-plex` | UI font: Zed's `.ZedSans` is IBM Plex Sans. Also the lock screen's (Qt QML, plan 0001 §2). |
 | `ttf-lilex` | Monospace font: Zed's `.ZedMono` is Lilex (shortcut hints, some labels). |
+| `wireplumber` (with PipeWire) | `wpctl`: the volume keys and their OSD (plan 0001 §3). |
 | `xdg-terminal-exec` (optional) | The launcher runs `Terminal=true` apps through it; without it they don't launch. |
 
 ### In a Plasma session (KWin)
@@ -23,7 +24,6 @@ For the "Plasma (zee)" login (`script/install-session`). zee replaces only plasm
 | Package | Why |
 |---|---|
 | `plasma-workspace` | `startplasma-wayland`, which `zee-session` runs, and the Plasma services zee keeps (plan 0000 Phase 1). |
-| `ttf-ibm-plex` | Zed's UI font (IBM Plex Sans) for the lock screen, which is Qt QML, not GPUI (plan 0001 §2). |
 | `kde-gtk-config` | Syncs Plasma's appearance into GTK apps: colors, fonts, icons, cursor, the title-bar button layout and the KWin decoration's buttons. Without it GTK apps fall back to GNOME's defaults, e.g. Zen's title bar (plan 0003). |
 
 ### For the Plasma theme

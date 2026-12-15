@@ -18,6 +18,15 @@ const ICONS: &[(IconName, Lucide)] = &[
     (IconName::ChevronDown, Lucide::ChevronDown),
     (IconName::Settings, Lucide::Settings),
     (IconName::Close, Lucide::X),
+    // OSDs (osd.rs, audio.rs).
+    (IconName::AudioOn, Lucide::Volume2),
+    (IconName::AudioOff, Lucide::VolumeX),
+    (IconName::Mic, Lucide::Mic),
+    (IconName::MicMute, Lucide::MicOff),
+    (IconName::Screen, Lucide::Sun),
+    (IconName::Keyboard, Lucide::Keyboard),
+    (IconName::Info, Lucide::Info),
+    (IconName::Power, Lucide::Power),
 ];
 
 /// Serves icons from the embedded Lucide catalog. Fonts come from the system

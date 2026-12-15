@@ -5,12 +5,14 @@
 //!   zee export-theme DIR  write zee's look as tokens for non-GPUI parts (theme_export.rs)
 
 mod app_icons;
+mod audio;
 mod background;
 mod commands;
 mod compositor;
 mod icons;
 mod launcher;
 mod notifications;
+mod osd;
 mod panel;
 mod popover;
 mod power;
@@ -81,6 +83,8 @@ fn main() {
             launcher::init(cx);
             notifications::init(cx);
             power::init(cx);
+            osd::init(cx);
+            audio::init(cx);
 
             let panels = Panels::default();
             let backgrounds = background::Backgrounds::default();

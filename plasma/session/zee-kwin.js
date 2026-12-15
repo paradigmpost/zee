@@ -16,6 +16,13 @@ registerShortcut("zee-launcher", "zee: Launcher", "Meta+Space", function () { ru
 // switcher for the length of the session.
 registerShortcut("zee-switcher-next", "zee: Next window", "", function () { run("switcher-next"); });
 registerShortcut("zee-switcher-previous", "zee: Previous window", "", function () { run("switcher-previous"); });
+// Volume keys (plans/0001 §3): also no default keys. They belong to Plasma's
+// audio applet (kglobalaccel component "kmix"), which runs inside plasmashell,
+// so a zee session has none; zee-session-kwin moves them here meanwhile.
+registerShortcut("zee-volume-up", "zee: Volume up", "", function () { run("volume-up"); });
+registerShortcut("zee-volume-down", "zee: Volume down", "", function () { run("volume-down"); });
+registerShortcut("zee-volume-mute", "zee: Mute", "", function () { run("volume-mute"); });
+registerShortcut("zee-mic-mute", "zee: Mute microphone", "", function () { run("mic-mute"); });
 
 // Title bars (plans/0003 §1): a fully maximized window loses KWin's title bar
 // and frame, and gets them back when it's un-maximized. zee's panel already

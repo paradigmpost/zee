@@ -7,7 +7,9 @@
 #   take     load zee's KWin script (zee-kwin.js: Meta+Space = launcher, title
 #            bars hidden on maximized windows), save KWin's "Walk Through
 #            Windows" bindings, move Alt+Tab and Alt+Shift+Tab from them to
-#            zee's switcher. KWin keeps Meta+Tab.
+#            zee's switcher. KWin keeps Meta+Tab. Also move the volume keys
+#            from Plasma's audio applet (component "kmix", inside plasmashell,
+#            so dead in a zee session) to zee's volume commands.
 #   restore  give the keys back exactly as saved, unload the script, and give
 #            maximized windows their title bars back (zee-kwin-restore.js).
 #
@@ -29,6 +31,7 @@ set -u
 
 STATE="${XDG_STATE_HOME:-$HOME/.local/state}/zee"
 SAVED="$STATE/kwin-shortcuts.saved"
+SAVED_AUDIO="$STATE/kmix-shortcuts.saved"
 UNLOADED="$STATE/kwin-effects.unloaded"
 SHARE="${XDG_DATA_HOME:-$HOME/.local/share}/zee"
 SCRIPT="$SHARE/zee-kwin.js"
@@ -44,6 +47,13 @@ ALT_TAB=150994945        # Alt+Tab
 ALT_SHIFT_TAB=184549377  # Alt+Shift+Tab (Alt+Backtab)
 
 KWIN_ACTIONS="Walk Through Windows|Walk Through Windows (Reverse)"
+# Plasma's audio applet's actions and zee's, with the keys zee takes when the
+# applet never registered (no kmix component: a fresh account, a nested
+# session): Qt's Key_VolumeUp, Key_VolumeDown, Key_VolumeMute, Key_MicMute.
+AUDIO_ACTIONS="increase_volume zee-volume-up 16777330
+decrease_volume zee-volume-down 16777328
+mute zee-volume-mute 16777329
+mic_mute zee-mic-mute 16777389"
 
 EFFECTS="overview windowview"
 
@@ -54,6 +64,19 @@ kwin_effects() { busctl --user call org.kde.KWin /Effects org.kde.kwin.Effects "
 # Keys of KWin action $2 (friendly name $3), as busctl prints a(ai) without the
 # signature, e.g. "2 4 150994945 0 0 0 4 285212673 0 0 0".
 keys_of() { kglobalaccel shortcutKeys as 4 kwin "$1" KWin "$2" | sed 's/^a(ai) //'; }
+# Keys of the audio applet's action $1 (empty when it never registered).
+kmix_keys_of() { kglobalaccel shortcutKeys as 4 kmix "$1" "Audio Volume" "$1" 2>/dev/null | sed 's/^a(ai) //'; }
+# shellcheck disable=SC2086 # $2 is a list of words on purpose
+set_kmix_keys() { kglobalaccel setForeignShortcutKeys 'asa(ai)' 4 kmix "$1" "Audio Volume" "$1" $2 >/dev/null; }
+# The friendly name zee-kwin.js registers action $1 with.
+zee_name() {
+    case "$1" in
+        zee-volume-up) echo "zee: Volume up" ;;
+        zee-volume-down) echo "zee: Volume down" ;;
+        zee-volume-mute) echo "zee: Mute" ;;
+        zee-mic-mute) echo "zee: Mute microphone" ;;
+    esac
+}
 # Sets KWin-component action $1 (friendly name $2) to keys $3 (same format).
 # shellcheck disable=SC2086 # $3 is a list of words on purpose
 set_keys() { kglobalaccel setForeignShortcutKeys 'asa(ai)' 4 kwin "$1" KWin "$2" $3 >/dev/null; }
@@ -102,6 +125,7 @@ take() {
     done <"$SAVED"
     set_keys zee-switcher-next "zee: Next window" "1 4 $ALT_TAB 0 0 0"
     set_keys zee-switcher-previous "zee: Previous window" "1 4 $ALT_SHIFT_TAB 0 0 0"
+    take_audio_keys
     for effect in $EFFECTS; do
         if [ "$(kwin_effects isEffectLoaded s "$effect")" = "b true" ]; then
             kwin_effects unloadEffect s "$effect" >/dev/null && echo "$effect" >>"$UNLOADED"
@@ -109,7 +133,44 @@ take() {
     done
 }
 
+# Saves the applet's keys (once: an existing save is the original), frees
+# them, and gives them to zee's actions.
+take_audio_keys() {
+    if [ ! -e "$SAVED_AUDIO" ]; then
+        tmp="$SAVED_AUDIO.tmp"
+        : >"$tmp"
+        echo "$AUDIO_ACTIONS" | while read -r kmix _ _; do
+            printf '%s\t%s\n' "$kmix" "$(kmix_keys_of "$kmix")" >>"$tmp"
+        done
+        mv "$tmp" "$SAVED_AUDIO"
+    fi
+    echo "$AUDIO_ACTIONS" | while read -r kmix zee fallback; do
+        keys=$(sed -n "s/^$kmix\t//p" "$SAVED_AUDIO")
+        case "$keys" in
+            ""|0) keys="1 4 $fallback 0 0 0" ;;              # no applet: the standard key
+            *) set_kmix_keys "$kmix" 0 2>/dev/null ;;     # free the applet's keys first
+        esac
+        set_keys "$zee" "$(zee_name "$zee")" "$keys"
+    done
+}
+
+restore_audio_keys() {
+    [ -e "$SAVED_AUDIO" ] || return 0
+    echo "$AUDIO_ACTIONS" | while read -r _ zee _; do
+        set_keys "$zee" "$(zee_name "$zee")" 0 2>/dev/null
+    done
+    ok=1
+    while IFS="$(printf '\t')" read -r kmix keys; do
+        case "$keys" in
+            ""|0) ;;                                       # nothing to give back
+            *) set_kmix_keys "$kmix" "$keys" || ok=0 ;;
+        esac
+    done <"$SAVED_AUDIO"
+    [ "$ok" = 1 ] && rm -f "$SAVED_AUDIO"
+}
+
 restore() {
+    restore_audio_keys
     if [ -s "$SAVED" ]; then
         # Free the keys first, then hand them back.
         set_keys zee-switcher-next "zee: Next window" 0 2>/dev/null

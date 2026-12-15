@@ -36,10 +36,11 @@ From the systemd user units a Plasma 6 login starts (`/usr/lib/systemd/user/plas
 | Compositor, global shortcuts | KWin (kglobalaccel is inside it) | niri (its own key bindings) | KWin |
 | Lock screen | kscreenlocker, inside KWin; zee's QML theme (`0001` §2) | Ours, GPUI on `ext-session-lock-v1` (needs the GPUI patch, `0000`) | **kscreenlocker stays**: KWin 6.8 has no `ext-session-lock-v1` (checked: not in `libkwin`); locking is built in. zee's QML lock screen (`0001` §2). **Checked 2026-12-15:** the greeter loads it from a Plasma *shell* package named by `PLASMA_DEFAULT_SHELL`, which KWin passes on; the package structure comes from libplasma (a KWin dependency), not plasma-workspace, so it needs no Plasma session. |
 | Notifications server | **zee** (`0300`) | zee | zee |
+| Volume, and its keys (plasma-pa, inside plasmashell) | **zee** (`wpctl`, `0001` §3); the keys borrowed from plasma-pa's `kmix` shortcuts | zee; niri `binds` calling `zee msg volume-up` etc. | zee; with no `kmix` component, zee's KWin script takes the standard keys |
 | Tray-icon watcher (SNI, kded's `statusnotifierwatcher`) | Plasma (kded) | Ours (`0100`) | Ours, same code |
 | X11 tray icons (`xembedsniproxy`) | Plasma | Drop, or run it standalone | Same |
 | Power: idle → dim/suspend, lid, power buttons, battery actions (`powerdevil`) | Plasma | Ours, or a standalone idle daemon (e.g. `swayidle`); logind for lid and buttons | ⚠ Decide: PowerDevil standalone (needs plasma-workspace installed; check it runs without Plasma's session) or ours, as on niri |
-| Brightness, and its keys | PowerDevil | Ours (`0100`) | Follows the power decision |
+| Brightness, and its keys | PowerDevil; its OSD calls reach zee through Plasma's OSD service, which zee serves (`0001` §3) | Ours (`0100`) | Follows the power decision; with PowerDevil kept, the OSD already works |
 | Night Light schedule (`knighttimed`) | Plasma | Ours (`0100`, gamma control) | KWin's Night Light over D-Bus (`0100`); `knighttime` is standalone (checked), so keep it |
 | Polkit agent (`polkit-agent`) | Plasma | `polkit-kde-agent` standalone (checked: no Plasma dependency), later ours in GPUI (`0100` §2.6, LUKS) | Same |
 | Portals (`xdg-desktop-portal-kde`) | Plasma | niri's usual set (`xdg-desktop-portal-gnome` for screen casting, `-gtk` for the rest) | **Keep the KDE portal standalone**: screen sharing on KWin goes through it |
