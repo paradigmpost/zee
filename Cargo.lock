@@ -6679,6 +6679,7 @@ dependencies = [
  "theme",
  "ui",
  "zee_backend_kwin",
+ "zee_backend_niri",
  "zee_core",
 ]
 
@@ -6702,12 +6703,21 @@ dependencies = [
  "log",
  "wayland-client",
  "wayland-protocols-plasma",
+ "zbus 5.19.0",
  "zee_core",
 ]
 
 [[package]]
 name = "zee_backend_niri"
 version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "async-channel",
+ "log",
+ "wayland-client",
+ "wayland-protocols-wlr",
+ "zee_core",
+]
 
 [[package]]
 name = "zee_core"

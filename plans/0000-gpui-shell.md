@@ -292,6 +292,7 @@ Also confirmed: Zed's `[patch.crates-io]` entries for `calloop`, `async-process`
     - Optional capabilities are left until the first one is needed (Night Light).
     - `focused_window` and `workspaces_on(output)` are already shaped for niri's per-output workspaces. The panel still passes `None` until GPUI exposes output connector names.
 - `SystemServices` with `zbus` (§3.5), starting with whatever quick settings needs first.
+  - zbus 5 (the version GPUI already pulls in), first used for KWin's Night Light (in the KWin backend, since it's compositor-specific). Night Light is a **required** backend feature, with a gamma-ramp implementation for niri; see `0100-system-tray.md`.
 - Session integration: start the shell in a Plasma session in place of `plasmashell`. Decide between a KWin-only session and one that keeps other Plasma services. For each piece, record whether Plasma or we provide it: SNI watcher (kded), PowerDevil, polkit agent, portal backend, Klipper (must not run alongside our clipboard history).
 
 **Phase 2: Launcher + notifications**

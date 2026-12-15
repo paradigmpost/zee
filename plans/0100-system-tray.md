@@ -47,7 +47,11 @@ Legend: 🟢 portable (shared D-Bus or shared protocol) · 🟡 needs a per-comp
 - **Screen brightness 🟢.** Internal panel: write through logind `org.freedesktop.login1.Session.SetBrightness` (no root needed), and read `/sys/class/backlight`. External monitors: DDC/CI (`ddcutil` / `libddcutil`), which is slow, so debounce it. Keyboard backlight: UPower `KbdBacklight`.
   - On KDE, PowerDevil also manages brightness (`org.kde.ScreenBrightness`). If PowerDevil stays in the session, either use its D-Bus API inside the KWin backend or make sure we don't fight it.
   - KWin 6.8 also advertises `kde_external_brightness_v1` (seen in Phase 0). It lets a client report external-monitor brightness to KWin, which applies it as part of its color pipeline (PowerDevil drives DDC/CI through it). ⚠ Read the protocol before choosing between it and direct DDC/CI on KWin. It's KWin-only, so it lives in `KwinBackend` behind the brightness capability.
-- **Night light 🟡 (needs flagging per 0000 §4).**
+- **Night light ✅ (built 2026-12-15; Sam decided it's a required backend feature, not optional).**
+  - Every backend reports `NightLight { available, on, active, temperature, target_temperature }` and takes `Request::SetNightLight`. "Unavailable" is a runtime state, not a missing capability.
+  - **KWin** (`backend-kwin/src/night_light.rs`) reads `org.kde.KWin.NightLight` properties and follows `PropertiesChanged`. On/off writes `kwinrc` `NightColor/Active` with `kwriteconfig6 --notify`, as System Settings does. That's persistent. It doesn't use `inhibit()`, which only suspends and ends when zee exits. KWin keeps its own schedule and temperatures. Tested on nested KWin (`tests/ui/night-light.sh`).
+  - **niri** (`backend-niri/src/gamma.rs`) drives `wlr-gamma-control` itself: one gamma control per output with a 4500 K ramp while on, released when off. This is a manual toggle with no schedule yet. The ramp math is unit-tested. ⚠ **Not yet run against a real niri.** Nested niri has no gamma control (the test checks that it reads as unavailable), so this needs a niri session on a TTY.
+  - "Suspend until tomorrow" (KWin `inhibit`) and a niri schedule (sunset/sunrise or fixed times) are follow-ups.
   - **Gamma control, as checked in Phase 0** (2026-12-14, globals advertised to an ordinary client; see 0000 §3.3):
 
     | | `zwlr_gamma_control_manager_v1` | Built-in night light |
@@ -121,7 +125,7 @@ Legend: 🟢 portable (shared D-Bus or shared protocol) · 🟡 needs a per-comp
 - Build the popover mechanism from §3.3 for the Phase 1 quick-settings menu, so it's already there for the tray later.
 - Pick `zbus` from the first D-Bus use onward.
 - Session decision (0000 §7): note for each piece whether it comes from Plasma or from us. That covers the SNI watcher (kded), PowerDevil (brightness, idle, inhibit), polkit agent, portal backend (theme), and Klipper (must **not** run alongside our clipboard history).
-- Night Light and display settings are the first real users of **optional backend capabilities**. Use them to shape that API.
+- ~~Night Light and display settings are the first real users of **optional backend capabilities**.~~ Night Light ended up required on every backend (above). Keep adding features as required for as long as that makes sense, and introduce optional capabilities only when a backend truly can't provide one.
 
 ## 5. Suggested ordering (when we get here)
 

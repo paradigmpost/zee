@@ -1,16 +1,18 @@
-//! Quick settings: the gear. A placeholder menu until the real applets
-//! (plans/0100-system-tray.md) land.
+//! Quick settings: the gear. Night Light is real; the other entries are
+//! placeholders until their applets (plans/0100-system-tray.md) land.
 
 use gpui::{App, Context, DisplayId, SharedString, Window};
 use ui::{ContextMenu, IconName, IconPosition};
+use zee_core::Request;
 
 use super::TrayItem;
-use crate::popover::{self, PopoverContent};
+use crate::{
+    compositor::Compositor,
+    popover::{self, PopoverContent},
+};
 
 #[derive(Default)]
-pub struct QuickSettings {
-    night_light: bool,
-}
+pub struct QuickSettings;
 
 impl TrayItem for QuickSettings {
     fn id(&self) -> SharedString {
@@ -27,24 +29,25 @@ impl TrayItem for QuickSettings {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> PopoverContent {
-        let this = cx.entity().downgrade();
-        let night_light = self.night_light;
+        let night_light = Compositor::global(cx)
+            .read(cx)
+            .snapshot()
+            .night_light
+            .clone();
         let max_height = popover::max_height(display, cx);
         let menu = ContextMenu::build(window, cx, move |menu, _, _| {
             menu.max_height(max_height)
                 .header(format!("Display {}", u64::from(display)))
-                .toggleable_entry(
+                .toggleable_entry_disabled_when(
                     "Night Light",
-                    night_light,
+                    night_light.on,
+                    !night_light.available,
                     IconPosition::Start,
                     None,
                     move |_, cx| {
-                        this.update(cx, |this, cx| {
-                            this.night_light = !this.night_light;
-                            log::info!("night light toggled: {}", this.night_light);
-                            cx.notify();
-                        })
-                        .ok();
+                        Compositor::global(cx)
+                            .read(cx)
+                            .request(Request::SetNightLight(!night_light.on));
                     },
                 )
                 .separator()

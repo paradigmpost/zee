@@ -1,14 +1,18 @@
 //! [`CompositorBackend`] for KWin, over KDE's Wayland protocols:
 //! `org_kde_plasma_window_management` (windows) and
-//! `org_kde_plasma_virtual_desktop_management` (workspaces = virtual desktops).
-//! KWin offers both to unsandboxed clients.
+//! `org_kde_plasma_virtual_desktop_management` (workspaces = virtual desktops),
+//! which KWin offers to unsandboxed clients; and its D-Bus API for Night Light
+//! (`night_light`).
 //!
 //! The backend owns its own Wayland connection, dispatched on a dedicated
 //! thread. Changes are reported once per dispatch burst, not per protocol
 //! event: KWin moves focus as "A inactive" then "B active", and sends
 //! desktop (de)activation without a closing `done`, so per-event reports would
-//! flicker through intermediate states or stall. Requests are sent from the caller's thread: wayland-client proxies
-//! are thread-safe, and the connection is flushed after each one.
+//! flicker through intermediate states or stall. Requests are sent from the
+//! caller's thread: wayland-client proxies are thread-safe, and the connection
+//! is flushed after each one.
+
+mod night_light;
 
 use std::{
     collections::{HashMap, HashSet},
@@ -52,6 +56,9 @@ pub fn connect() -> Result<zee_core::Connection> {
     }
 
     let (sender, events) = async_channel::unbounded();
+    if let Err(err) = night_light::watch(sender.clone()) {
+        log::error!("KWin Night Light unavailable: {err:#}");
+    }
     let shared = Arc::new(Shared {
         conn: conn.clone(),
         windows: Mutex::default(),
@@ -129,6 +136,7 @@ impl CompositorBackend for KwinBackend {
                     .with_context(|| format!("no workspace {id}"))?
                     .request_activate();
             }
+            Request::SetNightLight(on) => return night_light::set(*on),
         }
         self.shared.conn.flush().context("sending the request")?;
         Ok(())

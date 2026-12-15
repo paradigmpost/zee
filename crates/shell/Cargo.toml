@@ -23,6 +23,7 @@ gpui_platform.workspace = true
 log.workspace = true
 lucide-static-svg.workspace = true
 zee_backend_kwin.workspace = true
+zee_backend_niri.workspace = true
 zee_core.workspace = true
 menu.workspace = true
 theme.workspace = true

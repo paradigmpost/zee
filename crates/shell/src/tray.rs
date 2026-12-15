@@ -73,7 +73,7 @@ impl Global for GlobalTray {}
 impl Tray {
     /// Creates the tray with the built-in items.
     pub fn init(cx: &mut App) {
-        let quick_settings = cx.new(|_| quick_settings::QuickSettings::default());
+        let quick_settings = cx.new(|_| quick_settings::QuickSettings);
         let tray = cx.new(|_| Tray {
             items: vec![Rc::new(quick_settings)],
         });

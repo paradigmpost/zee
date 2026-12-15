@@ -49,18 +49,57 @@ pub struct Workspace {
     pub output: Option<String>,
 }
 
+/// Night Light: warmer colors to reduce blue light. Every backend provides it
+/// (KWin: its own Night Light; elsewhere: zee sets gamma ramps itself).
+#[derive(Clone, Debug, PartialEq)]
+pub struct NightLight {
+    /// The compositor can change colors at all (KWin: gamma ramps supported;
+    /// wlroots-style: `wlr-gamma-control` offered).
+    pub available: bool,
+    /// Switched on. It may still be inactive, e.g. during the day on a schedule.
+    pub on: bool,
+    /// Tinting the screen right now.
+    pub active: bool,
+    /// Color temperature in kelvin: the screen's now, and the one it moves towards.
+    pub temperature: u32,
+    pub target_temperature: u32,
+}
+
+impl NightLight {
+    /// Daylight: no tint.
+    pub const NEUTRAL_TEMPERATURE: u32 = 6500;
+
+    pub fn unavailable() -> Self {
+        Self {
+            available: false,
+            on: false,
+            active: false,
+            temperature: Self::NEUTRAL_TEMPERATURE,
+            target_temperature: Self::NEUTRAL_TEMPERATURE,
+        }
+    }
+}
+
+impl Default for NightLight {
+    fn default() -> Self {
+        Self::unavailable()
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum Event {
     WindowChanged(Window),
     WindowRemoved(WindowId),
     WorkspaceChanged(Workspace),
     WorkspaceRemoved(WorkspaceId),
+    NightLightChanged(NightLight),
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Request {
     FocusWindow(WindowId),
     ActivateWorkspace(WorkspaceId),
+    SetNightLight(bool),
 }
 
 /// The compositor-specific half of the shell. Implementations are cheap
@@ -82,6 +121,7 @@ pub struct Connection {
 pub struct Snapshot {
     pub windows: BTreeMap<WindowId, Window>,
     pub workspaces: BTreeMap<WorkspaceId, Workspace>,
+    pub night_light: NightLight,
 }
 
 impl Snapshot {
@@ -99,6 +139,7 @@ impl Snapshot {
             Event::WorkspaceRemoved(id) => {
                 self.workspaces.remove(&id);
             }
+            Event::NightLightChanged(night_light) => self.night_light = night_light,
         }
     }
 

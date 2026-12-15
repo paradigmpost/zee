@@ -32,8 +32,10 @@ wayland-client = "0.31"
 wayland-protocols = { version = "0.32", features = ["client"] }
 wayland-protocols-plasma = { version = "0.3", features = ["client"] }
 wayland-protocols-wlr = { version = "0.3", features = ["client"] }
+zbus = "5"
 zee_core = { path = "crates/core" }
 zee_backend_kwin = { path = "crates/backend-kwin" }
+zee_backend_niri = { path = "crates/backend-niri" }
 
 # Mirrors the subset of Zed's [patch.crates-io] that our dependency tree needs.
 # Patches in a git dependency's workspace don't apply to us, so these must be

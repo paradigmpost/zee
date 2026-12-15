@@ -41,6 +41,9 @@ run_scenario() {
         if (( n > 0 && n == last )); then (( ++stable >= 10 )) && break; else stable=0; fi
         last=$n; sleep 0.1
     done
+    # Let open animations finish (niri animates new layer surfaces; clicks
+    # during the animation can be lost).
+    sleep 0.7
     if (( n == 0 )); then
         echo "FAIL $name: no panel ready (see $LOG)" >>"$results"
         kill $zee 2>/dev/null; wait $zee 2>/dev/null; return
