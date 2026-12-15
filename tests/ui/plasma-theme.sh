@@ -50,11 +50,13 @@ shot 2-hover-close
 input move $max_x $mid sleep 400
 shot 3-hover-maximize
 # Hold minimize down for the pressed look, then let go: the window minimizes.
+# The screenshot runs inside the same zee-dev-input: its pointer releases
+# everything when it exits, so a separate `shot` would catch the minimize.
 # (Releasing elsewhere doesn't cancel with this virtual pointer, so press a
 # window that may go.)
-input move $min_x $mid sleep 200 down sleep 300
-shot 4-pressed-minimize
-input up sleep 500
+input move $min_x $mid sleep 200 down sleep 300 \
+    exec "spectacle -b -n -f -o '$dir/4-pressed-minimize.png' >/dev/null 2>&1" up sleep 500
+[[ -s "$dir/4-pressed-minimize.png" ]] || fail "screenshot 4-pressed-minimize failed"
 [[ "$(window_info Focused minimized)" == true ]] || fail "the minimize button didn't minimize"
 
 step gtk-window-controls

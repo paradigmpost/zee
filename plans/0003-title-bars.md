@@ -83,7 +83,8 @@ Status (2026-12-15): built. The lock screen turned out not to belong here: Plasm
   - libadwaita still draws its round gray button backgrounds; changing that would take GTK CSS (`~/.config/gtk-4.0/gtk.css`, which kde-gtk-config writes). Not planned.
 - Test: `tests/ui/plasma-theme.sh` generates and installs into the nested session's data dir, selects the decoration, checks KWin loaded it (`supportInformation`) and that windows get a title bar, and screenshots focused and unfocused bars. Then it opens a GTK3 and a libadwaita window (`tests/ui/gtk-window`), checks every window-control icon resolves to Zee's, and screenshots each. GTK reads its icon theme through the settings portal, from gsettings, so the test sets those, as kde-gtk-config would.
 - The test also checks the exact frame size (482×233 for 480×200), hovers close and maximize and holds minimize down for screenshots, and checks the minimize button minimizes. (With the test's virtual pointer, releasing away from a held button still clicks it, so the test lets it.)
-- Left: look at the hover and pressed screenshots once Spectacle works again (2026-12-15 it couldn't start: a partial upgrade left it linked to an old `libjxl`), and check in a real session that kde-gtk-config carries the colors and icon theme to GTK apps.
+- Screenshots checked 2026-12-15: close hovers red, maximize and minimize get a raised background (pressed a shade lighter than hover), and GTK3 and libadwaita draw Zee's icons (their colors stay Adwaita's: zee ships no GTK theme). The pressed shot is taken inside the same zee-dev-input run, which releases the pointer when it exits.
+- Left: check in a real session that kde-gtk-config carries the colors and icon theme to GTK apps.
 
 All of these are generated from the theme-token export (`0001` §1), so they can't drift from zee:
 - **A KDE color scheme** (`.colors`). Through kde-gtk-config, GTK apps get its colors too.
