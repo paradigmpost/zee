@@ -57,10 +57,11 @@ Names are provisional; split further only when a crate gets unwieldy.
 ### 3.1 UI layer
 
 - **Thin forks, tracking Zed pre-releases.** Decision 2026-12-15 (replaces "pin to stable tags, no forks"). zee depends on our forks as Cargo git dependencies, both on branch **`zee-trunk`**. Cargo.lock pins the exact commits.
-  - **`paradigmpost/zed` `zee-trunk`** = a Zed **pre-release** tag, unmodified (now **`v1.33.0-pre`**). We use `ui`, `theme`, `menu` (and their small closure: `ui_macros`, `component`, `icons`, `collections`, `syntax_theme`). Zed patches go here only if we need one.
-  - **`paradigmpost/gpui` `zee-trunk`** = the GPUI rev that Zed tag pins (now `72729192`), plus our patches on top. zee's `[patch."https://github.com/zed-industries/gpui"]` sends Zed's GPUI dependency to this fork, so there's exactly one GPUI.
+  - **`paradigmpost/zed` `zee-trunk`** = a Zed **pre-release** tag (now **`v1.33.0-pre`**) plus one commit that points its GPUI dependencies (`Cargo.toml` and `Cargo.lock`) at our GPUI fork, branch `zee-trunk`. We use `ui`, `theme`, `menu` (and their small closure: `ui_macros`, `component`, `icons`, `collections`, `syntax_theme`). Other Zed patches go here only if we need one.
+  - **`paradigmpost/gpui` `zee-trunk`** = the GPUI rev that Zed tag pins (now `72729192`), plus our patches on top. Because the Zed fork depends on it directly, there's exactly one GPUI and zee needs no `[patch]` for it (which would also make Cargo fetch upstream GPUI on every re-resolve). The Zed fork can also build Zed itself against our patches, which helps when testing them for upstream.
   - **Why pre-releases:** GPUI is moving fast on Linux/Wayland (layer-shell fixes landed days after v1.32), and a pre-release is about a week ahead of stable. That keeps our patch stack small.
-  - **Bumping:** reset Zed's `zee-trunk` to the new pre-release tag, rebase GPUI's `zee-trunk` onto the rev that tag pins (dropping patches that are now upstream), re-sync `[patch.crates-io]` from Zed's `Cargo.toml`, `cargo update -p gpui -p ui`, fix breakage. Do it on demand, never mid-feature.
+  - **Bumping:** rebase GPUI's `zee-trunk` onto the rev the new tag pins (dropping patches that are now upstream) and push; rebase Zed's `zee-trunk` (the GPUI-retarget commit) onto the new tag, redo the `Cargo.lock` retarget against the new GPUI head, and push; re-sync zee's `[patch.crates-io]` from Zed's `Cargo.toml`; `cargo update -p gpui -p ui`; fix breakage. Do it on demand, never mid-feature.
+  - **After pushing to the GPUI fork:** the Zed fork's `Cargo.lock` still names the old GPUI commit. That doesn't matter to zee (it resolves `branch = "zee-trunk"` in its own lockfile), but refresh it before building Zed itself from the fork.
   - **Local clones:** `../zed` and `../gpui`, remotes `origin` (our fork) and `upstream`, with `zee-trunk` checked out and set as `origin/HEAD`.
   - **GPUI patch stack** (keep this list current; each one goes upstream):
 

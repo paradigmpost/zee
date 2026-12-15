@@ -17,7 +17,7 @@ script/nested kwin --outputs 2    # or: script/nested niri
 
 ## Gotchas
 
-- **Zed and GPUI come from our forks** (`paradigmpost/zed`, `paradigmpost/gpui`, branch `zee-trunk`); see plan 0000 §3.1. `Cargo.lock` pins their commits: after pushing to a fork, run `cargo update -p gpui -p ui`.
+- **Zed and GPUI come from our forks** (`paradigmpost/zed`, `paradigmpost/gpui`, branch `zee-trunk`; the Zed fork depends on the GPUI fork); see plan 0000 §3.1. `Cargo.lock` pins their commits: after pushing to a fork, run `cargo update -p gpui -p ui`.
 - **`[patch.crates-io]` mirrors Zed's.** Cargo ignores a dependency's `[patch]`, so re-sync ours from Zed's `Cargo.toml` on every Zed bump.
 - **Arch's `rust` package is the toolchain** (no rustup), so `rust-toolchain.toml` is documentation. A compiler upgrade rebuilds everything.
 

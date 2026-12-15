@@ -822,7 +822,7 @@ dependencies = [
 [[package]]
 name = "collections"
 version = "0.1.0"
-source = "git+https://github.com/paradigmpost/zed?branch=zee-trunk#87d09998c57084dfd8e6316d350c5e71d17d0204"
+source = "git+https://github.com/paradigmpost/zed?branch=zee-trunk#66abe26f788caa03a18bc8f223773d69ed7b2790"
 dependencies = [
  "gpui_util",
  "indexmap",
@@ -844,7 +844,7 @@ checksum = "8f7f11958434c85b6efac08f8299dc08bd263184ce080232e2168940cda4368e"
 [[package]]
 name = "component"
 version = "0.1.0"
-source = "git+https://github.com/paradigmpost/zed?branch=zee-trunk#87d09998c57084dfd8e6316d350c5e71d17d0204"
+source = "git+https://github.com/paradigmpost/zed?branch=zee-trunk#66abe26f788caa03a18bc8f223773d69ed7b2790"
 dependencies = [
  "collections",
  "gpui",
@@ -2329,7 +2329,7 @@ dependencies = [
 [[package]]
 name = "icons"
 version = "0.1.0"
-source = "git+https://github.com/paradigmpost/zed?branch=zee-trunk#87d09998c57084dfd8e6316d350c5e71d17d0204"
+source = "git+https://github.com/paradigmpost/zed?branch=zee-trunk#66abe26f788caa03a18bc8f223773d69ed7b2790"
 dependencies = [
  "serde",
  "strum",
@@ -3007,7 +3007,7 @@ dependencies = [
 [[package]]
 name = "menu"
 version = "0.1.0"
-source = "git+https://github.com/paradigmpost/zed?branch=zee-trunk#87d09998c57084dfd8e6316d350c5e71d17d0204"
+source = "git+https://github.com/paradigmpost/zed?branch=zee-trunk#66abe26f788caa03a18bc8f223773d69ed7b2790"
 dependencies = [
  "gpui",
 ]
@@ -4906,7 +4906,7 @@ dependencies = [
 [[package]]
 name = "syntax_theme"
 version = "0.1.0"
-source = "git+https://github.com/paradigmpost/zed?branch=zee-trunk#87d09998c57084dfd8e6316d350c5e71d17d0204"
+source = "git+https://github.com/paradigmpost/zed?branch=zee-trunk#66abe26f788caa03a18bc8f223773d69ed7b2790"
 dependencies = [
  "gpui",
 ]
@@ -4988,7 +4988,7 @@ dependencies = [
 [[package]]
 name = "theme"
 version = "0.1.0"
-source = "git+https://github.com/paradigmpost/zed?branch=zee-trunk#87d09998c57084dfd8e6316d350c5e71d17d0204"
+source = "git+https://github.com/paradigmpost/zed?branch=zee-trunk#66abe26f788caa03a18bc8f223773d69ed7b2790"
 dependencies = [
  "anyhow",
  "collections",
@@ -5288,7 +5288,7 @@ dependencies = [
 [[package]]
 name = "ui"
 version = "0.1.0"
-source = "git+https://github.com/paradigmpost/zed?branch=zee-trunk#87d09998c57084dfd8e6316d350c5e71d17d0204"
+source = "git+https://github.com/paradigmpost/zed?branch=zee-trunk#66abe26f788caa03a18bc8f223773d69ed7b2790"
 dependencies = [
  "chrono",
  "component",
@@ -5312,7 +5312,7 @@ dependencies = [
 [[package]]
 name = "ui_macros"
 version = "0.1.0"
-source = "git+https://github.com/paradigmpost/zed?branch=zee-trunk#87d09998c57084dfd8e6316d350c5e71d17d0204"
+source = "git+https://github.com/paradigmpost/zed?branch=zee-trunk#66abe26f788caa03a18bc8f223773d69ed7b2790"
 dependencies = [
  "quote",
  "syn 2.0.119",
