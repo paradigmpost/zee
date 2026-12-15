@@ -3,7 +3,7 @@ use std::{cell::Cell, rc::Rc, time::Duration};
 use anyhow::Result;
 use gpui::{
     AnyWindowHandle, App, Bounds, DismissEvent, DisplayId, Entity, Focusable, MouseButton, Pixels,
-    Size, Subscription, WindowBackgroundAppearance, WindowBounds, WindowHandle, WindowKind,
+    Size, Subscription, Task, WindowBackgroundAppearance, WindowBounds, WindowHandle, WindowKind,
     WindowOptions, canvas,
     layer_shell::{Anchor, KeyboardInteractivity, Layer, LayerShellOptions},
     point,
@@ -13,18 +13,30 @@ use ui::{ContextMenu, prelude::*};
 
 const PANEL_HEIGHT: f32 = 32.;
 
+/// The panel menu's lifecycle. Opening a window is asynchronous in GPUI;
+/// dropping the pending task cancels it.
+#[derive(Default)]
+enum MenuState {
+    #[default]
+    Closed,
+    /// Held only so that dropping it cancels the pending open.
+    Opening {
+        _task: Task<()>,
+    },
+    Open(AnyWindowHandle),
+}
+
 /// A top bar on one output.
 pub struct Panel {
     display_id: DisplayId,
     /// Bounds of the menu button, recorded during prepaint, used as the popup's anchor.
     menu_button_bounds: Rc<Cell<Bounds<Pixels>>>,
-    /// The open menu popup, if any.
-    menu: Option<AnyWindowHandle>,
+    menu: MenuState,
     night_light: Rc<Cell<bool>>,
 }
 
 impl Panel {
-    pub fn open(display_id: DisplayId, cx: &mut App) -> Result<WindowHandle<Self>> {
+    pub fn open(display_id: DisplayId, cx: &mut App) -> Task<Result<WindowHandle<Self>>> {
         // Layer-shell's usual "width 0 = stretch between the LEFT|RIGHT anchors"
         // doesn't work in GPUI v1.32: it sets the wp_viewport destination to the
         // initial size, and 0 is a protocol error. Use the output's width, and
@@ -51,7 +63,7 @@ impl Panel {
             ..Default::default()
         };
 
-        cx.open_window(options, |_window, cx| {
+        cx.open_window(options, move |_window, cx| {
             cx.new(|cx| {
                 // Redraw the clock.
                 cx.spawn(async move |this, cx| {
@@ -67,7 +79,7 @@ impl Panel {
                 Self {
                     display_id,
                     menu_button_bounds: Rc::default(),
-                    menu: None,
+                    menu: MenuState::Closed,
                     night_light: Rc::default(),
                 }
             })
@@ -85,12 +97,16 @@ impl Panel {
     /// Closes the menu popup. A grabbing xdg_popup is dismissed by the compositor
     /// on clicks in *other* clients only; clicks on our own panel land here.
     fn close_menu(&mut self, cx: &mut Context<Self>) -> bool {
-        let Some(handle) = self.menu.take() else {
-            return false;
-        };
-        handle
-            .update(cx, |_, window, _| window.remove_window())
-            .ok();
+        match std::mem::take(&mut self.menu) {
+            MenuState::Closed => return false,
+            // Dropping the task cancels the pending open.
+            MenuState::Opening { .. } => {}
+            MenuState::Open(handle) => {
+                handle
+                    .update(cx, |_, window, _| window.remove_window())
+                    .ok();
+            }
+        }
         cx.notify();
         true
     }
@@ -99,7 +115,7 @@ impl Panel {
     ///
     /// Called from mouse-down: a popup grab must reference a still-active press.
     fn open_menu(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.menu.is_some() {
+        if !matches!(self.menu, MenuState::Closed) {
             return;
         }
         let options = WindowOptions {
@@ -125,13 +141,24 @@ impl Panel {
         let panel = cx.entity().downgrade();
         let night_light = self.night_light.clone();
         let display_id = self.display_id;
-        let result = cx.open_window(options, move |window, cx| {
+        let open = cx.open_window(options, move |window, cx| {
             cx.new(|cx| MenuPopup::new(panel, night_light, display_id, window, cx))
         });
-        match result {
-            Ok(handle) => self.menu = Some(handle.into()),
-            Err(err) => log::error!("failed to open menu popup: {err:#}"),
-        }
+        let task = cx.spawn(async move |this, cx| {
+            let result = open.await;
+            this.update(cx, |this, cx| {
+                this.menu = match result {
+                    Ok(handle) => MenuState::Open(handle.into()),
+                    Err(err) => {
+                        log::error!("failed to open menu popup: {err:#}");
+                        MenuState::Closed
+                    }
+                };
+                cx.notify();
+            })
+            .ok();
+        });
+        self.menu = MenuState::Opening { _task: task };
         cx.notify();
     }
 }
@@ -201,7 +228,7 @@ impl Render for Panel {
                             .child(
                                 IconButton::new("panel-menu", IconName::Settings)
                                     .icon_size(IconSize::Small)
-                                    .toggle_state(self.menu.is_some()),
+                                    .toggle_state(!matches!(self.menu, MenuState::Closed)),
                             )
                             .child(
                                 canvas(
@@ -263,7 +290,7 @@ impl MenuPopup {
         cx.on_release(move |_, cx| {
             panel
                 .update(cx, |panel, cx| {
-                    panel.menu = None;
+                    panel.menu = MenuState::Closed;
                     cx.notify();
                 })
                 .ok();

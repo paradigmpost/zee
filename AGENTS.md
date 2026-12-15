@@ -1,3 +1,3 @@
 - Never add Co-authored-by trailers to commit messages.
 - Never end PR descriptions or issues with a Claude Code trailer.
-- Commit at reasonable checkpoints: as often as makes sense, each commit a coherent, working step (builds, and passes what it claims to). Avoid committing half-done work where possible.
+- Commit at reasonable checkpoints: as often as makes sense, each commit a coherent, working step (at least builds, and passes what it claims to).

@@ -9,7 +9,7 @@ mod outputs;
 mod panel;
 mod theme_settings;
 
-use std::collections::HashMap;
+use std::{cell::RefCell, collections::HashMap, rc::Rc};
 
 use gpui::{App, DisplayEvent, DisplayId, KeyBinding, WindowHandle};
 use gpui_platform::application;
@@ -28,44 +28,65 @@ fn main() {
         menu::init();
         bind_menu_keys(cx);
 
-        let mut panels: HashMap<DisplayId, WindowHandle<Panel>> = HashMap::new();
+        let panels = Panels::default();
         for display in cx.displays() {
-            open_panel(display.id(), &mut panels, cx);
+            panels.open(display.id(), cx);
         }
 
         cx.observe_displays(move |event, cx| match event {
-            DisplayEvent::Added(id) => open_panel(id, &mut panels, cx),
-            DisplayEvent::Removed(id) => {
-                log::info!("display {id:?} removed");
-                if let Some(handle) = panels.remove(&id) {
-                    handle
-                        .update(cx, |_, window, _| window.remove_window())
-                        .ok();
-                }
-            }
-            DisplayEvent::Changed { id, .. } => {
-                if let Some(handle) = panels.get(&id) {
-                    handle
-                        .update(cx, |panel, window, cx| panel.fit_to_display(window, cx))
-                        .ok();
-                }
-            }
+            DisplayEvent::Added(id) => panels.open(id, cx),
+            DisplayEvent::Removed(id) => panels.close(id, cx),
+            DisplayEvent::Changed { id, .. } => panels.fit_to_display(id, cx),
             _ => {}
         })
         .detach();
     });
 }
 
-fn open_panel(id: DisplayId, panels: &mut HashMap<DisplayId, WindowHandle<Panel>>, cx: &mut App) {
-    if panels.contains_key(&id) {
-        return;
-    }
-    match Panel::open(id, cx) {
-        Ok(handle) => {
-            log::info!("opened panel on display {id:?}");
-            panels.insert(id, handle);
+/// The panel per display. A slot is `None` while its window is still opening.
+#[derive(Clone, Default)]
+struct Panels(Rc<RefCell<HashMap<DisplayId, Option<WindowHandle<Panel>>>>>);
+
+impl Panels {
+    fn open(&self, id: DisplayId, cx: &mut App) {
+        if self.0.borrow().contains_key(&id) {
+            return;
         }
-        Err(err) => log::error!("failed to open panel on display {id:?}: {err:#}"),
+        self.0.borrow_mut().insert(id, None);
+        let open = Panel::open(id, cx);
+        let panels = self.clone();
+        cx.spawn(async move |_| match open.await {
+            Ok(handle) => {
+                log::info!("opened panel on display {id:?}");
+                // The display may have gone away while the window was opening.
+                if let Some(slot) = panels.0.borrow_mut().get_mut(&id) {
+                    *slot = Some(handle);
+                }
+            }
+            Err(err) => {
+                log::error!("failed to open panel on display {id:?}: {err:#}");
+                panels.0.borrow_mut().remove(&id);
+            }
+        })
+        .detach();
+    }
+
+    fn close(&self, id: DisplayId, cx: &mut App) {
+        log::info!("display {id:?} removed");
+        if let Some(Some(handle)) = self.0.borrow_mut().remove(&id) {
+            handle
+                .update(cx, |_, window, _| window.remove_window())
+                .ok();
+        }
+    }
+
+    fn fit_to_display(&self, id: DisplayId, cx: &mut App) {
+        let handle = self.0.borrow().get(&id).copied().flatten();
+        if let Some(handle) = handle {
+            handle
+                .update(cx, |panel, window, cx| panel.fit_to_display(window, cx))
+                .ok();
+        }
     }
 }
 

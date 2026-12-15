@@ -15,7 +15,7 @@ A Wayland desktop shell (panel, launcher, notifications, lock screen, OSDs) buil
 ## 2. Non-goals (for now)
 
 - Writing or forking a compositor.
-- Forking Zed or GPUI, or copying code out of them. Use pinned git dependencies; carry GPUI patches only where upstream lacks something (session-lock, for niri), and try to upstream them.
+- Diverging from Zed or GPUI. We keep thin forks (`paradigmpost/zed`, `paradigmpost/gpui`, branch `zee-trunk`, §3.1) only to carry patches upstream lacks, and send every patch upstream. No copying their code into zee.
 - Overview, Exposé, or anything that moves, scales or animates *real* windows.
 - Matching Plasma feature-for-feature (widgets/plasmoids, activities, KRunner plugins).
 - Using GPUI Kit's styled layer (`gpui-component`). It has a shadcn look, not a Zed look.
@@ -56,34 +56,31 @@ Names are provisional; split further only when a crate gets unwieldy.
 
 ### 3.1 UI layer
 
-- **No forking and no copying Zed code.** Depend on Zed's crates directly as **Cargo git dependencies**, pinned to a release tag:
+- **Thin forks, tracking Zed pre-releases.** Decision 2026-12-15 (replaces "pin to stable tags, no forks"). zee depends on our forks as Cargo git dependencies, both on branch **`zee-trunk`**. Cargo.lock pins the exact commits.
+  - **`paradigmpost/zed` `zee-trunk`** = a Zed **pre-release** tag, unmodified (now **`v1.33.0-pre`**). We use `ui`, `theme`, `menu` (and their small closure: `ui_macros`, `component`, `icons`, `collections`, `syntax_theme`). Zed patches go here only if we need one.
+  - **`paradigmpost/gpui` `zee-trunk`** = the GPUI rev that Zed tag pins (now `72729192`), plus our patches on top. zee's `[patch."https://github.com/zed-industries/gpui"]` sends Zed's GPUI dependency to this fork, so there's exactly one GPUI.
+  - **Why pre-releases:** GPUI is moving fast on Linux/Wayland (layer-shell fixes landed days after v1.32), and a pre-release is about a week ahead of stable. That keeps our patch stack small.
+  - **Bumping:** reset Zed's `zee-trunk` to the new pre-release tag, rebase GPUI's `zee-trunk` onto the rev that tag pins (dropping patches that are now upstream), re-sync `[patch.crates-io]` from Zed's `Cargo.toml`, `cargo update -p gpui -p ui`, fix breakage. Do it on demand, never mid-feature.
+  - **Local clones:** `../zed` and `../gpui`, remotes `origin` (our fork) and `upstream`, with `zee-trunk` checked out and set as `origin/HEAD`.
+  - **GPUI patch stack** (keep this list current; each one goes upstream):
 
-- **Pin to Zed stable release tags**, not main or nightly. Decision 2026-12-14.
-  - **Now: `v1.32.0`** (stable, 2026-12-09). At this tag GPUI is **still inside the Zed repo** (`crates/gpui`, `gpui_linux`, `gpui_platform`, …). So every dependency comes from one repo at one tag, and there's no risk of two GPUI copies:
+    | Patch | Status | Fixes |
+    |---|---|---|
+    | gpui#301 "Preserve requested Wayland layer-shell dimensions" | cherry-picked (merged upstream 2026-12-10, after `72729192`) | Per-axis layer-surface sizes: 0 = compositor decides. Lets the panel request width 0 instead of computing it |
+    | "Use xdg-output logical geometry for Wayland displays" | ours, based on zed#58106 (stale, and divides by the scale twice) | Display bounds under fractional scaling and rotated outputs. Unit-tested |
 
-    ```toml
-    [workspace.dependencies]
-    # One tag for everything. GPUI is in-tree in Zed at v1.32.x.
-    gpui  = { git = "https://github.com/zed-industries/zed", tag = "v1.32.0" }
-    ui    = { git = "https://github.com/zed-industries/zed", tag = "v1.32.0" }
-    theme = { git = "https://github.com/zed-industries/zed", tag = "v1.32.0" }
-    ```
+  - Toolchain: Zed's `rust-toolchain.toml` channel for the tag (`1.100.0` at v1.33.0-pre).
+  - **Mirrored `[patch.crates-io]`.** Cargo only applies `[patch]` from the top-level workspace, so Zed's patches don't reach us; we repeat the ones in our Linux dependency tree at Zed's revs:
 
-  - **From v1.33 on, the layout changes.** GPUI moved out to `zed-industries/gpui` (Apache-2.0) on Zed main on 2026-12-09 (zed#68052), after the 1.32 branch was cut. At v1.33+, `gpui` comes from the GPUI repo at the **exact rev** pinned in Zed's root `Cargo.toml` for that tag. Bump both together, or Cargo pulls two incompatible GPUIs:
+    | Crate | Source | Why Zed patches it |
+    |---|---|---|
+    | `calloop` | `zed-industries/calloop` fork | The event loop under GPUI's Linux backend; Zed carries fixes in its fork |
+    | `async-process` | `zed-industries/async-process` fork | Zed's fork of the process-spawning crate in GPUI's tree |
+    | `khronos-egl` | `zed-industries/khronos-egl` fork | Avoids a panic when a failed EGL call reports `EGL_SUCCESS` (khronos-egl#37) |
 
-    ```toml
-    ui    = { git = "https://github.com/zed-industries/zed",  tag = "v1.33.x" }
-    theme = { git = "https://github.com/zed-industries/zed",  tag = "v1.33.x" }
-    gpui  = { git = "https://github.com/zed-industries/gpui", rev = "<rev from Zed's Cargo.toml at that tag>" }
-    ```
-
-    Make this switch before the Phase 3 session-lock patch. Patching a separate GPUI repo is much simpler than patching all of Zed.
-  - Toolchain: copy Zed's `rust-toolchain.toml` channel for the pinned tag (`1.100.0` at v1.32.0).
-  - Commit `Cargo.lock`.
-  - Bump cadence: on demand, at a stable tag, never mid-feature. Zed ships stable weekly, so there's no need to follow every one.
+    Not mirrored: `livekit`, `webrtc-sys`, `tree-sitter-language`, `notify`, `windows-capture` (not in our tree), and `async-task` (patched until v1.32, dropped by Zed at v1.33.0-pre). On each bump, diff against Zed's list; `cargo tree -i <crate>` shows whether we use a crate.
   - Zed's workspace sets `publish = false`, so none of these crates are on crates.io. A git dependency is the supported way to use them.
-  - Pre-split check (2026-12-14, Zed main `635c316`, GPUI `8b275c1`): resolves cleanly with a **single** copy of GPUI. It pulls in only 8 Zed crates: `ui`, `theme`, `ui_macros`, `component`, `icons`, `menu`, `collections`, `syntax_theme`. No editor, settings system or workspace crates. **Re-check at `v1.32.0` and do a full build in Phase 0.**
-  - Cost: these are Zed's internal crates, with **no semver and no API promises**. Upgrades are deliberate: bump, fix the breakage. The first fetch clones the whole Zed repo, which is large.
+  - Cost: Zed's internal crates have **no semver and no API promises**. The first fetch of each fork clones the whole Zed repo (~570 MB).
 - **Integration points we implement (no Zed code copied):**
   - `theme::ThemeSettingsProvider`: UI font, buffer font, font sizes, `UiDensity`. Register it with `theme::set_theme_settings_provider`.
   - Theme: `theme` ships a built-in **"Zed Default"** theme in code (`fallback_themes.rs`), so components render without any JSON. Loading One Dark/Light or another theme JSON is optional. Theme JSONs have their own licenses (Zed's `assets/themes/LICENSES`).
@@ -275,7 +272,7 @@ A KWin-only nicety is allowed if it's behind a capability flag, degrades cleanly
 3. **Popups have a fixed size** (from `window_bounds`), and the transparent area beyond the menu still takes clicks. Phase 1: measure the content and resize the popup (GPUI repositions popups on resize).
 4. Harmless log noise when a popup closes: `scheduling follow-up frame … window not found`.
 
-Also confirmed: Zed's `[patch.crates-io]` entries for `calloop`, `async-task`, `async-process` and `khronos-egl` are in our dependency tree, so we mirror them (README, "Dependency patches").
+Also confirmed: Zed's `[patch.crates-io]` entries for `calloop`, `async-task`, `async-process` and `khronos-egl` are in our dependency tree at v1.32, so we mirror them (§3.1).
 
 **Phase 1: Panel (KWin)**
 - Per-output top bar: workspace indicator, focused window title, clock, tray, quick settings.

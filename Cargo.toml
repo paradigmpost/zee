@@ -11,15 +11,15 @@ publish = false
 rust-version = "1.100"
 
 [workspace.dependencies]
-# Zed + GPUI, pinned to one Zed stable tag (plans/0000-gpui-shell.md §3.1).
-# At v1.32.x GPUI lives in the Zed repo. From v1.33 it moves to
-# zed-industries/gpui: switch `gpui`/`gpui_platform` then, using the exact rev
-# from Zed's root Cargo.toml at the new tag.
-gpui = { git = "https://github.com/zed-industries/zed", tag = "v1.32.0", default-features = false }
-gpui_platform = { git = "https://github.com/zed-industries/zed", tag = "v1.32.0", default-features = false, features = ["wayland", "font-kit"] }
-theme = { git = "https://github.com/zed-industries/zed", tag = "v1.32.0" }
-ui = { git = "https://github.com/zed-industries/zed", tag = "v1.32.0" }
-menu = { git = "https://github.com/zed-industries/zed", tag = "v1.32.0" }
+# Zed + GPUI come from our forks, branch `zee-trunk` (plans/0000-gpui-shell.md §3.1):
+# - paradigmpost/zed  zee-trunk: a Zed release tag (now v1.33.0-pre), unmodified.
+# - paradigmpost/gpui zee-trunk: the GPUI rev that tag pins, plus our patches.
+# Cargo.lock pins the exact commits; `cargo update -p gpui -p ui` takes new ones.
+gpui = { git = "https://github.com/paradigmpost/gpui", branch = "zee-trunk", default-features = false }
+gpui_platform = { git = "https://github.com/paradigmpost/gpui", branch = "zee-trunk", default-features = false, features = ["wayland", "font-kit"] }
+theme = { git = "https://github.com/paradigmpost/zed", branch = "zee-trunk" }
+ui = { git = "https://github.com/paradigmpost/zed", branch = "zee-trunk" }
+menu = { git = "https://github.com/paradigmpost/zed", branch = "zee-trunk" }
 
 anyhow = "1"
 log = "0.4"
@@ -31,12 +31,23 @@ uuid = { version = "1", features = ["v5"] }
 wayland-protocols-plasma = { version = "0.3", features = ["client"] }
 wayland-protocols-wlr = { version = "0.3", features = ["client"] }
 
-# Mirrors the subset of Zed's [patch.crates-io] that GPUI's dependency tree
-# needs. Patches in a git dependency's workspace don't apply to us, so these
-# must be re-synced from Zed's root Cargo.toml on every pin bump.
+# Zed's crates depend on GPUI at zed-industries/gpui; send them to our fork so
+# there is exactly one GPUI. Lists every crate Zed's Cargo.toml takes from it.
+[patch."https://github.com/zed-industries/gpui"]
+gpui = { git = "https://github.com/paradigmpost/gpui", branch = "zee-trunk" }
+gpui_macros = { git = "https://github.com/paradigmpost/gpui", branch = "zee-trunk" }
+gpui_platform = { git = "https://github.com/paradigmpost/gpui", branch = "zee-trunk" }
+gpui_shared_string = { git = "https://github.com/paradigmpost/gpui", branch = "zee-trunk" }
+gpui_util = { git = "https://github.com/paradigmpost/gpui", branch = "zee-trunk" }
+http_client = { git = "https://github.com/paradigmpost/gpui", branch = "zee-trunk" }
+refineable = { git = "https://github.com/paradigmpost/gpui", branch = "zee-trunk" }
+sum_tree = { git = "https://github.com/paradigmpost/gpui", branch = "zee-trunk" }
+
+# Mirrors the subset of Zed's [patch.crates-io] that our dependency tree needs.
+# Patches in a git dependency's workspace don't apply to us, so these must be
+# re-synced from Zed's root Cargo.toml on every bump (plans/0000-gpui-shell.md §3.1).
 [patch.crates-io]
 async-process = { git = "https://github.com/zed-industries/async-process.git", rev = "0b6d6713570af61806e1e5cb40e0f757cb93fd9d" }
-async-task = { git = "https://github.com/smol-rs/async-task", rev = "41fd3359c75e221bd8b187a8ee361aa309c1714c" }
 calloop = { git = "https://github.com/zed-industries/calloop", rev = "3759371fee14c40066d64777e2a36b6ffcc22590" }
 khronos-egl = { git = "https://github.com/zed-industries/khronos-egl", rev = "42214b36347b108fd9630ca6254b96dde59e04fe" }
 
