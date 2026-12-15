@@ -2,7 +2,7 @@
 
 zee is a Linux desktop shell with the polish and developer experience of Apple's UIKit, built on GPUI and styled with Zed's design language.
 
-**For users:** a beautiful, coherent desktop. Every surface (panel, launcher, notifications, quick settings, lock screen) feels like one product: same tokens, same motion, same type. Plasma-class capability without Plasma's visual inconsistency.
+**For users:** a beautiful, coherent desktop. Every surface (panel, launcher, notifications, quick settings, lock screen) feels like one product: same tokens, same motion, same type.
 
 **For developers:** a shell people want to build on. Declarative, typed Rust APIs that hide Wayland the way UIKit hides the window server. You describe a surface ("top edge, full width, reserves space") and lay out views; zee resolves screens, scales and placement. Fast rebuilds, nested-compositor test loops, scriptable input and screenshots.
 
