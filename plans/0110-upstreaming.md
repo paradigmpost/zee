@@ -1,6 +1,6 @@
-# 0002 — Upstreaming fork patches
+# 0110 — Upstreaming fork patches
 
-Status: **open, needs the user's go-ahead for each PR.** PR texts go in `prs/` for review; nothing is opened upstream without approval.
+Status: **open, needs the user's go-ahead for each PR.** Renumbered from 0002 on 2026-12-15, so the sub-0100 plans can close once "Zee (niri)" and "Zee (KWin)" (`0005`) work; patches zee needs before then (like `ext-session-lock-v1`) are carried in the forks meanwhile. PR texts go in `prs/` for review; nothing is opened upstream without approval.
 The patch stacks themselves are listed in `0000-gpui-shell.md` §3.1 (keep that list current); this plan is about getting them out of our forks.
 
 ## GPUI (`paradigmpost/gpui` `zee-trunk` → `zed-industries/gpui`)

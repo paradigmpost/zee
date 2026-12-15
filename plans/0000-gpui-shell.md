@@ -4,10 +4,10 @@ Status: **Done** (2026-12-15). Phases 0–3 are built, and "Plasma (zee)" works 
 Written: 2026-12-14
 Follow-on plans:
 - [`0001`](0001-lock-osd-polish.md) lock screen/OSDs/desktop/polish (next),
-- [`0002`](0002-upstreaming.md) upstreaming,
 - [`0003`](0003-title-bars.md) title bars: hidden when maximized, then a Zed look for KWin and GTK,
 - [`0004`](0004-shell-leftovers.md) small leftovers (activation tokens, closing windows, CI, accessibility),
 - [`0100`](0100-system-tray.md) tray,
+- [`0110`](0110-upstreaming.md) upstreaming,
 - [`0200`](0200-extra-tray-applets.md) more applets,
 - [`0300`](0300-notifications.md) notifications,
 - [`0400`](0400-kwin-qml-alt-tab.md) QML Alt-Tab (unaccepted),
@@ -371,7 +371,7 @@ Also confirmed: Zed's `[patch.crates-io]` entries for `calloop`, `async-process`
 
 **Phase 4: Lock screen, OSDs, notifications, polish** — moved to [`0001-lock-osd-polish.md`](0001-lock-osd-polish.md) (notifications: [`0300-notifications.md`](0300-notifications.md)).
 
-**Later:** system tray & quick-settings applets (`0100-system-tray.md`), then network/Bluetooth/battery/media (`0200-extra-tray-applets.md`); overview / Exposé, window animations, thumbnails (`0800`); upstreaming our fork patches (`0002`).
+**Later:** system tray & quick-settings applets (`0100-system-tray.md`), then network/Bluetooth/battery/media (`0200-extra-tray-applets.md`); overview / Exposé, window animations, thumbnails (`0800`); upstreaming our fork patches (`0110`).
 
 ## 6. Deferred: overview, Exposé, window animations
 
@@ -379,7 +379,7 @@ Moved to [`0800-overview-animations.md`](0800-overview-animations.md).
 
 ## 7. Open questions
 
-- Contribute fixes and session-lock (needed for niri only) to upstream GPUI vs. carry patches: see `0002`.
+- Contribute fixes and session-lock (needed for niri only) to upstream GPUI vs. carry patches: see `0110`.
 - Accessibility: GPUI's AccessKit status on Linux, and whether niri's and KWin's screen-reader support covers layer-shell surfaces. Moved to `0004`.
 
 Resolved:
