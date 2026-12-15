@@ -14,8 +14,9 @@ use zee_core::Request;
 
 use crate::{
     compositor::Compositor,
-    popover,
+    popover::{self, PopoverContent},
     tray::{Tray, TrayItemHandle},
+    window_list,
 };
 
 const PANEL_HEIGHT: f32 = 32.;
@@ -142,16 +143,19 @@ impl Panel {
         Some(popover.item)
     }
 
-    /// Opens `item`'s popover as an xdg_popup parented to this layer surface.
-    /// Called from mouse-down: a popup grab must reference a still-active press.
+    /// Opens popover `id` (a tray item's, or the window list) as an xdg_popup
+    /// parented to this layer surface, under the element whose bounds were
+    /// recorded as `id`'s anchor. Called from mouse-down: a popup grab must
+    /// reference a still-active press.
     fn open_popover(
         &mut self,
-        item: Rc<dyn TrayItemHandle>,
+        id: SharedString,
+        align: popover::Align,
+        build: impl FnOnce(DisplayId, &mut Window, &mut App) -> PopoverContent + 'static,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let id = item.id(cx);
-        let Some(anchor) = self.anchors.borrow().get(&id).copied() else {
+        let Some(bounds) = self.anchors.borrow().get(&id).copied() else {
             return;
         };
         let generation = self.next_generation;
@@ -179,8 +183,8 @@ impl Panel {
         };
         let open = popover::open(
             window.window_handle(),
-            anchor,
-            move |window, cx| item.popover(display, window, cx),
+            popover::Anchor { bounds, align },
+            move |window, cx| build(display, window, cx),
             on_closed,
             cx,
         );
@@ -228,7 +232,6 @@ impl Panel {
         let id = item.id(cx);
         let icon = item.icon(cx);
         let open = self.popover.as_ref().is_some_and(|open| open.item == id);
-        let anchors = self.anchors.clone();
         let anchor_id = id.clone();
         let item = item.clone();
         div()
@@ -244,7 +247,14 @@ impl Panel {
                     // An item's button toggles its popover; another item's
                     // popover closes first.
                     if this.close_popover(cx).as_ref() != Some(&id) {
-                        this.open_popover(item.clone(), window, cx);
+                        let item = item.clone();
+                        this.open_popover(
+                            id.clone(),
+                            popover::Align::Right,
+                            move |display, window, cx| item.popover(display, window, cx),
+                            window,
+                            cx,
+                        );
                     }
                 }),
             )
@@ -253,16 +263,46 @@ impl Panel {
                     .icon_size(IconSize::Small)
                     .toggle_state(open),
             )
-            .child(
-                canvas(
-                    move |bounds, _, _| {
-                        anchors.borrow_mut().insert(anchor_id.clone(), bounds);
-                    },
-                    |_, _, _, _| {},
-                )
-                .absolute()
-                .size_full(),
+            .child(self.record_anchor(anchor_id))
+    }
+
+    /// The window list's button: the focused window's title, opening the list.
+    fn render_window_list(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let id = SharedString::from(window_list::ID);
+        let open = self.popover.as_ref().is_some_and(|open| open.item == id);
+        div()
+            .relative()
+            .min_w_0()
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(move |this, _, window, cx| {
+                    cx.stop_propagation();
+                    if this.close_popover(cx).as_ref() != Some(&id) {
+                        this.open_popover(
+                            id.clone(),
+                            popover::Align::Left,
+                            window_list::WindowList::popover,
+                            window,
+                            cx,
+                        );
+                    }
+                }),
             )
+            .child(window_list::button(open, cx))
+            .child(self.record_anchor(window_list::ID.into()))
+    }
+
+    /// Records the bounds of the element it fills as popover `id`'s anchor.
+    fn record_anchor(&self, id: SharedString) -> impl IntoElement + use<> {
+        let anchors = self.anchors.clone();
+        canvas(
+            move |bounds, _, _| {
+                anchors.borrow_mut().insert(id.clone(), bounds);
+            },
+            |_, _, _, _| {},
+        )
+        .absolute()
+        .size_full()
     }
 }
 
@@ -319,12 +359,6 @@ impl Render for Panel {
             .format("%a %b %-d  %H:%M:%S")
             .to_string();
         let items = Tray::global(cx).read(cx).items().to_vec();
-        let focused_title = Compositor::global(cx)
-            .read(cx)
-            .snapshot()
-            .focused_window()
-            .map(|window| window.title.clone())
-            .filter(|title| !title.is_empty());
 
         h_flex()
             .id("panel")
@@ -348,14 +382,7 @@ impl Render for Panel {
                     .gap_3()
                     .min_w_0()
                     .child(self.render_workspaces(cx))
-                    .children(focused_title.map(|title| {
-                        div().max_w(px(480.)).overflow_hidden().child(
-                            Label::new(title)
-                                .size(LabelSize::Small)
-                                .color(Color::Muted)
-                                .truncate(),
-                        )
-                    })),
+                    .child(self.render_window_list(cx)),
             )
             .child(
                 h_flex()

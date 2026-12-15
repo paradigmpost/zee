@@ -15,6 +15,7 @@ const ICONS: &[(IconName, Lucide)] = &[
     (IconName::Box, Lucide::Box),
     (IconName::Check, Lucide::Check),
     (IconName::MagnifyingGlass, Lucide::Search),
+    (IconName::ChevronDown, Lucide::ChevronDown),
     (IconName::Settings, Lucide::Settings),
 ];
 

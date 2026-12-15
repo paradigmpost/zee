@@ -55,18 +55,50 @@ impl Render for PopoverWindow {
     }
 }
 
-/// Opens a popover below `anchor` (in `parent`'s window coordinates), its
-/// right edge aligned with the anchor's, sliding and flipping to stay on the
-/// output. It grabs the pointer, so it must be opened from a mouse-down.
+/// Which edges of a popover and its anchor line up.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Align {
+    /// Left edges; the popover extends rightwards.
+    Left,
+    /// Right edges; the popover extends leftwards (tray items).
+    #[default]
+    Right,
+}
+
+/// Where a popover opens: below `bounds` (in the parent window's
+/// coordinates), lined up by `align`. A bare `Bounds` aligns right edges.
+#[derive(Clone, Copy, Debug)]
+pub struct Anchor {
+    pub bounds: Bounds<Pixels>,
+    pub align: Align,
+}
+
+impl From<Bounds<Pixels>> for Anchor {
+    fn from(bounds: Bounds<Pixels>) -> Self {
+        Self {
+            bounds,
+            align: Align::Right,
+        }
+    }
+}
+
+/// Opens a popover below `anchor`, lined up with it (right edges, unless the
+/// anchor says otherwise), sliding and flipping to stay on the output. It
+/// grabs the pointer, so it must be opened from a mouse-down.
 /// `build` makes the content inside the new window; `on_closed` runs when the
 /// window goes away, however that happens (dismissed, outside click, removed).
 pub fn open(
     parent: AnyWindowHandle,
-    anchor: Bounds<Pixels>,
+    anchor: impl Into<Anchor>,
     build: impl FnOnce(&mut Window, &mut App) -> PopoverContent + 'static,
     on_closed: impl FnOnce(&mut App) + 'static,
     cx: &mut App,
 ) -> Task<Result<WindowHandle<PopoverWindow>>> {
+    let anchor = anchor.into();
+    let (popup_anchor, gravity) = match anchor.align {
+        Align::Left => (PopupAnchor::BottomLeft, PopupGravity::BottomRight),
+        Align::Right => (PopupAnchor::BottomRight, PopupGravity::BottomLeft),
+    };
     let options = WindowOptions {
         titlebar: None,
         // A guess; FitToContent corrects it after the first layout.
@@ -77,9 +109,9 @@ pub fn open(
         window_background: WindowBackgroundAppearance::Transparent,
         kind: WindowKind::AnchoredPopup(PopupOptions {
             parent,
-            anchor_rect: anchor,
-            anchor: PopupAnchor::BottomRight,
-            gravity: PopupGravity::BottomLeft,
+            anchor_rect: anchor.bounds,
+            anchor: popup_anchor,
+            gravity,
             constraint_adjustment: PopupConstraintAdjustment::SLIDE_X
                 | PopupConstraintAdjustment::FLIP_Y,
             offset: point(px(0.), px(4.)),
