@@ -9,8 +9,8 @@
 #                                       skip systemctl and the build (for checking)
 #
 # Installs (all under $HOME):
-#   ~/.local/bin/zee, zee-session, zee-session-shortcuts
-#   ~/.local/share/zee/zee-shortcuts.js     (KWin script, loaded per session)
+#   ~/.local/bin/zee, zee-session, zee-session-kwin
+#   ~/.local/share/zee/zee-kwin.js, zee-kwin-restore.js   (KWin scripts, loaded per session)
 #   ~/.config/systemd/user/zee.service      (enabled: plasma-core.target)
 #   ~/.config/systemd/user/plasma-plasmashell.service.d/zee.conf
 # The display manager only reads session files from system directories, so the
@@ -37,9 +37,12 @@ systemctl_user() { (( dry )) || systemctl --user "$@"; }
 
 if (( uninstall )); then
     # Give KWin its shortcuts back first, in case a zee session left them taken.
-    [[ -x "$bin/zee-session-shortcuts" ]] && (( ! dry )) && "$bin/zee-session-shortcuts" restore || true
+    for helper in zee-session-kwin zee-session-shortcuts; do  # (the old name)
+        [[ -x "$bin/$helper" ]] && (( ! dry )) && "$bin/$helper" restore || true
+    done
     systemctl_user disable zee.service 2>/dev/null || true
-    rm -f "$bin/zee" "$bin/zee-session" "$bin/zee-session-shortcuts" "$share/zee-shortcuts.js" \
+    rm -f "$bin/zee" "$bin/zee-session" "$bin/zee-session-kwin" "$share/zee-kwin.js" "$share/zee-kwin-restore.js" \
+        "$bin/zee-session-shortcuts" "$share/zee-shortcuts.js" \
         "$units/zee.service" "$units/plasma-plasmashell.service.d/zee.conf"
     rmdir "$share" "$units/plasma-plasmashell.service.d" 2>/dev/null || true
     systemctl_user daemon-reload
@@ -57,8 +60,10 @@ if [[ -f target/release/zee ]]; then
 elif (( ! dry )); then
     echo "target/release/zee is missing" >&2; exit 1
 fi
-install -m755 session/zee-session session/zee-session-shortcuts "$bin/"
-install -m644 session/zee-shortcuts.js "$share/"
+install -m755 session/zee-session session/zee-session-kwin "$bin/"
+install -m644 session/zee-kwin.js session/zee-kwin-restore.js "$share/"
+# Before 2026-12-15 these were zee-session-shortcuts and zee-shortcuts.js.
+rm -f "$bin/zee-session-shortcuts" "$share/zee-shortcuts.js"
 install -m644 session/zee.service "$units/"
 install -m644 session/plasmashell-zee.conf "$units/plasma-plasmashell.service.d/zee.conf"
 systemctl_user daemon-reload

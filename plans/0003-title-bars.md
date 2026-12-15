@@ -25,7 +25,7 @@ Checked on this machine, in a zee session:
   - `~/.config/gtk-3.0/settings.ini` was empty. Plasma keeps the GTK settings in step with its own through `kde-gtk-config`, which wasn't installed. It is now, and it's in `SYS_DEPS.md`. It syncs Plasma's colors, fonts, icons, cursor, the button layout and even the KWin decoration's buttons into GTK apps. It isn't Breeze: `breeze-gtk` is a separate GTK theme, which we don't want.
   - Zen draws in its title bar because of Firefox's default (`browser.tabs.inTitlebar`). With it off, KWin draws Zen's bar instead.
 - **Zed draws its own title bar**, as expected.
-- KWin's `getWindowInfo` reports `noBorder: false` for client-side and server-side windows alike, so it can't tell them apart. To check a window, look at its title bar's buttons, or at `WAYLAND_DEBUG` output for `xdg_toplevel_decoration` / `org_kde_kwin_server_decoration`.
+- KWin reports `noBorder: false` for windows that draw their own title bar as well as for those it decorates. It even lets a script set the flag on them, with no visible effect. What tells them apart is the frame: a KWin title bar makes `frameGeometry` taller than `clientGeometry`, which scripts can read. From outside, `getWindowInfo`'s `height` is the frame height. KWin also draws a title bar on windows that use no decoration protocol at all; only an app that says "client-side" draws its own.
 - Side finding: KWin lists zee's own surfaces among its normal windows (two entries with `resourceClass: zee`, `type: 0`, no caption). zee's window list leaves them out already, but other tools (KRunner's window search, task switchers) may not. Worth a look when this plan is picked up.
 
 ## Who draws what
@@ -50,11 +50,18 @@ zee ships the pieces of a Zed look as a normal KDE appearance (§2). You choose 
 
 Behavior that only makes sense with zee as the shell goes in zee's KWin script (§1). Only zee sessions load it, and its settings live in its own config section, so normal Plasma never sees them.
 
-## 1. Hide title bars when maximized (zee sessions only)
+## 1. Hide title bars when maximized (zee sessions only) — done (2026-12-15)
 
-- **Where:** the KWin script that zee sessions load at runtime. Today it's `session/zee-shortcuts.js`, loaded by `zee-session-shortcuts take` and unloaded by `restore`. It grows into zee's KWin extension (`zee-kwin.js`), and the helper script is renamed to match.
+Built as described below:
+- `session/zee-kwin.js`, plus `zee-kwin-restore.js` run once by `restore`.
+- The helper is now `session/zee-session-kwin`. The installer removes the old `zee-session-shortcuts` and `zee-shortcuts.js`.
+- `tests/ui/session.sh` covers it on nested KWin. `zee-dev-window --decorations server|client` gives test windows a KWin title bar or their own.
+- KWin has no hook for a script being unloaded, so `restore` runs `zee-kwin-restore.js`. It gives every fully maximized, borderless window its frame back.
+
+
+- **Where:** the KWin script that zee sessions load at runtime. Today it's `session/zee-kwin.js`, loaded by `zee-session-kwin take` and unloaded by `restore`. It grows into zee's KWin extension (`zee-kwin.js`), and the helper script is renamed to match.
 - **How:** watch every window's maximize state, and set `window.noBorder` while it's fully maximized. Undo that when it's un-maximized, and for every window when the script is unloaded.
-  - Only touch windows that have a KWin title bar, and remember which ones zee changed, so a window that sets `noBorder` itself is left alone.
+  - Only touch windows that have a KWin title bar (frame taller than the client area), and remember which ones zee changed, so a window made borderless on purpose stays that way.
   - Half-screen tiling keeps its title bar.
 - **Setting:** on by default. It's stored in the script's own section of `kwinrc` (`[Script-<plugin id>]`, read with `readConfig`), which only a zee session's KWin reads. That makes it persistent, and normal Plasma never sees it. When zee has a settings UI (`0500`), it writes the same key.
 - **Not used:** KWin's global `BorderlessMaximizedWindows` option. It would change normal Plasma too.

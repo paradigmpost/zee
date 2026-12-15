@@ -16,7 +16,8 @@
 #   expect REGEX            the log (since the last step) must match, within 2 s
 #   reject REGEX            ... must not match (now)
 #   shot NAME               screenshot of the whole session
-#   window TITLE            open a test window (zee-dev-window); closed at the end
+#   window TITLE [ARG...]   open a test window (zee-dev-window ARGs, e.g.
+#                           --decorations server); closed at the end
 #   close_window TITLE      close it
 #   requires COMPOSITOR     skip the rest of the scenario on other compositors
 #   ROOT                    the repository root
@@ -116,7 +117,7 @@ run_scenario() {
         }
         declare -A windows=()
         window() {
-            "$BIN/zee-dev-window" --title "$1" >>"$dir/windows.log" 2>&1 &
+            "$BIN/zee-dev-window" --title "$@" >>"$dir/windows.log" 2>&1 &
             windows["$1"]=$!
             sleep 0.8
         }

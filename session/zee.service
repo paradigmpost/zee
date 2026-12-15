@@ -12,8 +12,8 @@ StartLimitBurst=3
 ExecCondition=/bin/sh -c 'test -n "$$ZEE_SESSION" && test "$$ZEE_SESSION" = "$$XDG_SESSION_ID"'
 ExecStart=%h/.local/bin/zee
 # Keyboard shortcuts for this session only; given back when zee stops.
-ExecStartPost=-%h/.local/bin/zee-session-shortcuts take
-ExecStopPost=-%h/.local/bin/zee-session-shortcuts restore
+ExecStartPost=-%h/.local/bin/zee-session-kwin take
+ExecStopPost=-%h/.local/bin/zee-session-kwin restore
 Type=dbus
 BusName=io.github.paradigmpost.Zee
 # Always: zee never exits on purpose, so any exit is one to recover from.

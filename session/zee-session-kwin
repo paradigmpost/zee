@@ -1,14 +1,18 @@
 #!/bin/sh
-# zee-session-shortcuts take|restore
+# zee-session-kwin take|restore
 #
-# Global shortcuts for a zee session (plans/0000 Phase 1, session integration).
+# KWin's side of a zee session (plans/0000 Phase 1, session integration):
+# zee's KWin script, borrowed shortcuts, and KWin's overviews.
+#
+#   take     load zee's KWin script (zee-kwin.js: Meta+Space = launcher, title
+#            bars hidden on maximized windows), save KWin's "Walk Through
+#            Windows" bindings, move Alt+Tab and Alt+Shift+Tab from them to
+#            zee's switcher. KWin keeps Meta+Tab.
+#   restore  give the keys back exactly as saved, unload the script, and give
+#            maximized windows their title bars back (zee-kwin-restore.js).
+#
 # KDE keeps one shortcut configuration for every session, so a zee session
-# borrows keys and gives them back:
-#
-#   take     load the zee KWin script (zee-shortcuts.js: Meta+Space = launcher),
-#            save KWin's "Walk Through Windows" bindings, move Alt+Tab and
-#            Alt+Shift+Tab from them to zee's switcher. KWin keeps Meta+Tab.
-#   restore  give the keys back exactly as saved and unload the script.
+# borrows keys and gives them back.
 #
 # Both also handle KWin's own overviews, which don't fit a zee session (the
 # wallpaper is a layer surface they move around, and zee will have its own,
@@ -26,8 +30,14 @@ set -u
 STATE="${XDG_STATE_HOME:-$HOME/.local/state}/zee"
 SAVED="$STATE/kwin-shortcuts.saved"
 UNLOADED="$STATE/kwin-effects.unloaded"
-SCRIPT="${XDG_DATA_HOME:-$HOME/.local/share}/zee/zee-shortcuts.js"
-PLUGIN=zee-shortcuts
+SHARE="${XDG_DATA_HOME:-$HOME/.local/share}/zee"
+SCRIPT="$SHARE/zee-kwin.js"
+PLUGIN=zee-kwin
+# The script's name before 2026-12-15, when it only held shortcuts.
+OLD_PLUGIN=zee-shortcuts
+# Run once on restore: gives maximized windows back the frames zee-kwin.js took.
+RESTORE_SCRIPT="$SHARE/zee-kwin-restore.js"
+RESTORE_PLUGIN=zee-kwin-restore
 
 # Qt key codes (QKeyCombination::toCombined), as kglobalaccel reports them.
 ALT_TAB=150994945        # Alt+Tab
@@ -62,7 +72,14 @@ without_alt_tab() {
     }'
 }
 
+unload_script() {
+    if [ "$(kwin_scripting isScriptLoaded s "$1" 2>/dev/null)" = "b true" ]; then
+        kwin_scripting unloadScript s "$1" >/dev/null
+    fi
+}
+
 take() {
+    unload_script "$OLD_PLUGIN"
     if [ "$(kwin_scripting isScriptLoaded s "$PLUGIN")" != "b true" ]; then
         kwin_scripting loadScript ss "$SCRIPT" "$PLUGIN" >/dev/null || exit 1
         kwin_scripting start >/dev/null
@@ -112,11 +129,17 @@ restore() {
     fi
     if [ "$(kwin_scripting isScriptLoaded s "$PLUGIN" 2>/dev/null)" = "b true" ]; then
         kwin_scripting unloadScript s "$PLUGIN" >/dev/null
+        if [ -f "$RESTORE_SCRIPT" ]; then
+            unload_script "$RESTORE_PLUGIN"
+            kwin_scripting loadScript ss "$RESTORE_SCRIPT" "$RESTORE_PLUGIN" >/dev/null &&
+                kwin_scripting start >/dev/null
+        fi
     fi
+    unload_script "$OLD_PLUGIN"
 }
 
 case "${1:-}" in
     take) take ;;
     restore) restore ;;
-    *) echo "usage: zee-session-shortcuts take|restore" >&2; exit 2 ;;
+    *) echo "usage: zee-session-kwin take|restore" >&2; exit 2 ;;
 esac

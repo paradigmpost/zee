@@ -8,5 +8,5 @@ Some general guidelines:
 - Commit at reasonable checkpoints: as often as makes sense, each commit a coherent, working step (at least builds, and passes what it claims to).
 
 Working against the real desktop session:
-- Don't write to the real session's KDE state (`zee-session-shortcuts`, `kwriteconfig6`, `qdbus6` setters): KDE keeps one config for all sessions. Ask the user to run those.
+- Don't write to the real session's KDE state (`zee-session-kwin`, `kwriteconfig6`, `qdbus6` setters): KDE keeps one config for all sessions. Ask the user to run those.
 - A shell started before the current login may have a stale or missing `WAYLAND_DISPLAY`; `script/ui-test` then fails with "needs a running Wayland session". Take it from `systemctl --user show-environment`.
