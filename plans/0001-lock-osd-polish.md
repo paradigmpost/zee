@@ -5,7 +5,22 @@ Related: `0300-notifications.md` (notifications: core done 2026-12-15), `0500-se
 
 Order (2026-12-15): the first login of the zee session is done (0000 Phase 1). `0003` §1 (title bars hidden when maximized) goes first, then 1 → 2. §2 ships together with `0003` §2's Zed look, in one look-and-feel package. 3, 5 and 6 can go in any order. §4 is done.
 
-## 1. Theme-token export (prerequisite for 2)
+## 1. Theme-token export (prerequisite for 2) — done (2026-12-15)
+
+Built:
+- **The command:** `zee export-theme DIR` (`crates/shell/src/theme_export.rs`). `script/install-session` runs it into `~/.local/share/zee/theme/`.
+- **The files:** `tokens.json` (colors as `#rrggbbaa`, sizes in logical px), plus `Tokens.qml` and `qmldir`, a QML singleton (`import "<dir>"`, then `Tokens.background`; colors as QML's `#aarrggbb`).
+- **The tokens:**
+  - about 25 named colors: surfaces, borders, text, icons, interactive elements and status;
+  - the UI and mono fonts (family and size);
+  - the radii (2 / 6 / 8 px);
+  - the spacing steps;
+  - the panel height;
+  - a `version`, bumped only when a token is renamed or removed.
+- **Where they come from:** the theme comes from the same registry `theme::init` builds, and the fonts and panel height from zee's own constants, so the files can't drift from what zee draws.
+- **Checks:** unit tests cover the values and the QML output. On 2026-12-15, Qt 6.12's `qml` loaded the singleton and read correct values, and `qmllint` passed.
+- **Not yet:** the export runs at install time, so a theme setting (`0500`) will have to re-run it when the theme changes.
+
 
 Zed theme → a flat token file (colors, radii, spacing, fonts) that non-GPUI parts read: the KWin QML lock screen, the KDE color scheme and KWin decoration (`0003` §2), the QML overview (`0800`), niri's config (focus ring, borders), and the unaccepted QML Alt-Tab (`0400`). Generate it from the same theme zee renders with, so they can't drift. Format: JSON plus a QML singleton generated from it.
 

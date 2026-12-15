@@ -2,6 +2,7 @@
 //!
 //!   zee                 run the shell
 //!   zee msg <command>   run a command in the running shell (commands.rs)
+//!   zee export-theme DIR  write zee's look as tokens for non-GPUI parts (theme_export.rs)
 
 mod app_icons;
 mod background;
@@ -15,6 +16,7 @@ mod popover;
 mod splash;
 mod switcher;
 mod text_input;
+mod theme_export;
 mod theme_settings;
 mod tray;
 mod window_list;
@@ -47,8 +49,15 @@ fn main() {
             }
             return;
         }
+        ["export-theme", dir] => {
+            if let Err(err) = theme_export::export(std::path::Path::new(dir)) {
+                eprintln!("zee export-theme: {err:#}");
+                std::process::exit(1);
+            }
+            return;
+        }
         _ => {
-            eprintln!("usage: zee [msg <command>]");
+            eprintln!("usage: zee [msg <command> | export-theme DIR]");
             std::process::exit(2);
         }
     }

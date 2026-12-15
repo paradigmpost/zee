@@ -19,7 +19,7 @@ use crate::{
     window_list,
 };
 
-const PANEL_HEIGHT: f32 = 32.;
+pub const PANEL_HEIGHT: f32 = 32.;
 
 /// The panel's open popover, if any: at most one at a time.
 struct OpenPopover {

@@ -11,6 +11,7 @@
 # Installs (all under $HOME):
 #   ~/.local/bin/zee, zee-session, zee-session-kwin
 #   ~/.local/share/zee/zee-kwin.js, zee-kwin-restore.js   (KWin scripts, loaded per session)
+#   ~/.local/share/zee/theme/   (zee export-theme: tokens for non-GPUI parts, plans/0001 §1)
 #   ~/.config/systemd/user/zee.service      (enabled: plasma-core.target)
 #   ~/.config/systemd/user/plasma-plasmashell.service.d/zee.conf
 # The display manager only reads session files from system directories, so the
@@ -44,6 +45,7 @@ if (( uninstall )); then
     rm -f "$bin/zee" "$bin/zee-session" "$bin/zee-session-kwin" "$share/zee-kwin.js" "$share/zee-kwin-restore.js" \
         "$bin/zee-session-shortcuts" "$share/zee-shortcuts.js" \
         "$units/zee.service" "$units/plasma-plasmashell.service.d/zee.conf"
+    rm -rf "$share/theme"
     rmdir "$share" "$units/plasma-plasmashell.service.d" 2>/dev/null || true
     systemctl_user daemon-reload
     echo "Removed. If you installed the session entry, also run:"
@@ -62,6 +64,11 @@ elif (( ! dry )); then
 fi
 install -m755 session/zee-session session/zee-session-kwin "$bin/"
 install -m644 session/zee-kwin.js session/zee-kwin-restore.js "$share/"
+# The dry run (--dest) doesn't build, so its zee may be too old to export.
+if (( ! dry )); then
+    rm -rf "$share/theme"
+    "$bin/zee" export-theme "$share/theme"
+fi
 # Before 2026-12-15 these were zee-session-shortcuts and zee-shortcuts.js.
 rm -f "$bin/zee-session-shortcuts" "$share/zee-shortcuts.js"
 install -m644 session/zee.service "$units/"

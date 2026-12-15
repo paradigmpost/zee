@@ -6839,6 +6839,7 @@ dependencies = [
  "lucide-static-svg",
  "menu",
  "nucleo-matcher",
+ "serde_json",
  "theme",
  "ui",
  "unicode-segmentation",
