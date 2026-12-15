@@ -1,0 +1,73 @@
+#!/usr/bin/python3
+"""A GTK test window that draws its own title bar, for tests/ui/plasma-theme.sh.
+
+    gtk-window 3|4 TITLE [--maximized]
+
+4 is a libadwaita window (like GNOME Files), 3 a GTK3 header bar (like GIMP's
+dialogs). Once shown, prints the file each window-control icon resolves to:
+    icon window-close-symbolic /path/to/window-close-symbolic.svg
+The system python on purpose: the nested session's throwaway HOME breaks
+version-manager shims.
+"""
+import sys
+
+import gi
+
+ICONS = ["window-minimize-symbolic", "window-maximize-symbolic",
+         "window-restore-symbolic", "window-close-symbolic"]
+
+
+def gtk4(title, maximized):
+    gi.require_version("Gtk", "4.0")
+    gi.require_version("Adw", "1")
+    from gi.repository import Adw, Gio, Gtk
+
+    app = Adw.Application(application_id="io.github.paradigmpost.zee.GtkTestWindow",
+                          flags=Gio.ApplicationFlags.NON_UNIQUE)
+
+    def activate(app):
+        Adw.StyleManager.get_default().set_color_scheme(Adw.ColorScheme.FORCE_DARK)
+        win = Adw.ApplicationWindow(application=app, title=title, default_width=480, default_height=200)
+        view = Adw.ToolbarView()
+        view.add_top_bar(Adw.HeaderBar())
+        view.set_content(Gtk.Label(label=title))
+        win.set_content(view)
+        if maximized:
+            win.maximize()
+        win.present()
+        theme = Gtk.IconTheme.get_for_display(win.get_display())
+        print("theme", theme.get_theme_name(), ":".join(theme.get_search_path()), flush=True)
+        for name in ICONS:
+            paintable = theme.lookup_icon(name, None, 16, 1, Gtk.TextDirection.NONE, 0)
+            print("icon", name, paintable.get_file().get_path(), flush=True)
+
+    app.connect("activate", activate)
+    app.run([])
+
+
+def gtk3(title, maximized):
+    gi.require_version("Gtk", "3.0")
+    from gi.repository import Gtk
+
+    Gtk.Settings.get_default().set_property("gtk-application-prefer-dark-theme", True)
+    win = Gtk.Window(title=title, default_width=480, default_height=200)
+    bar = Gtk.HeaderBar(title=title, show_close_button=True)
+    win.set_titlebar(bar)
+    win.add(Gtk.Label(label=title))
+    win.connect("destroy", Gtk.main_quit)
+    if maximized:
+        win.maximize()
+    win.show_all()
+    theme = Gtk.IconTheme.get_default()
+    print("theme", Gtk.Settings.get_default().get_property("gtk-icon-theme-name"),
+          ":".join(theme.get_search_path()), flush=True)
+    for name in ICONS:
+        info = theme.lookup_icon(name, 16, 0)
+        print("icon", name, info.get_filename() if info else None, flush=True)
+    Gtk.main()
+
+
+if __name__ == "__main__":
+    if len(sys.argv) < 3 or sys.argv[1] not in ("3", "4"):
+        sys.exit(__doc__.strip().splitlines()[2].strip())
+    (gtk3 if sys.argv[1] == "3" else gtk4)(sys.argv[2], "--maximized" in sys.argv[3:])

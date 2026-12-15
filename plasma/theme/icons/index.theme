@@ -1,0 +1,15 @@
+# zee's icon theme (plans/0003 §2): only the window controls GTK4/libadwaita
+# and GTK3 header bars draw from the icon theme, matching the Zee decoration's
+# glyphs. Every other icon comes from Breeze Dark.
+[Icon Theme]
+Name=Zee
+Comment=Zed-style window controls, on top of Breeze Dark
+Inherits=breeze-dark,hicolor
+Directories=actions/symbolic
+
+[actions/symbolic]
+Context=Actions
+Size=16
+MinSize=8
+MaxSize=512
+Type=Scalable

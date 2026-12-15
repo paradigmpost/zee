@@ -8,8 +8,10 @@ same layout as ~/.local/share, so installing is a copy:
 
     color-schemes/Zee.colors                        the KDE color scheme
     aurorae/themes/zee/                             the KWin decoration
+    icons/Zee/                                      window-control icons for
+                                                      GTK apps (on Breeze Dark)
     plasma/look-and-feel/io.github.paradigmpost.zee/  the global theme that
-                                                      selects both
+                                                      selects all three
 
 Nothing here applies anything: you pick "Zee" in System Settings → Global
 Theme (or its parts on their own), and then it applies to every Plasma
@@ -26,6 +28,7 @@ HERE = Path(__file__).resolve().parent
 LOOK_AND_FEEL_ID = "io.github.paradigmpost.zee"
 SCHEME = "Zee"
 AURORAE = "zee"
+ICONS = "Zee"
 
 
 def rgba(hex_color):
@@ -161,7 +164,8 @@ def aurorae_values(tokens):
 
 
 # Button glyphs in the 28×24 button, after Zed's window controls (lucide-style
-# strokes): minimize, maximize, restore (un-maximize), close.
+# strokes): minimize, maximize, restore (un-maximize), close. GTK apps get the
+# same shapes from icons/actions/symbolic (fill-only there): keep them alike.
 BUTTONS = {
     "minimize": '<path d="M9.5,12 H18.5"/>',
     "maximize": '<rect x="9.5" y="7.5" width="9" height="9" rx="1"/>',
@@ -210,6 +214,7 @@ def main():
     values = aurorae_values(tokens)
     fill_templates(HERE / "aurorae", aurorae, values, skip=("button.svg.in",))
     buttons(HERE / "aurorae", aurorae, values)
+    fill_templates(HERE / "icons", out / "icons" / ICONS, {})
     fill_templates(HERE / "look-and-feel", out / "plasma" / "look-and-feel" / LOOK_AND_FEEL_ID, {})
 
 

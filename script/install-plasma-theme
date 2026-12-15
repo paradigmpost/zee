@@ -11,9 +11,10 @@
 # Installs (all under ~/.local/share):
 #   color-schemes/Zee.colors
 #   aurorae/themes/zee/
+#   icons/Zee/   (window controls for GTK apps; everything else is Breeze Dark)
 #   plasma/look-and-feel/io.github.paradigmpost.zee/
 # Nothing is applied: pick "Zee" in System Settings → Global Theme (or only
-# its Colors or Window Decorations).
+# its Colors, Window Decorations or Icons).
 #
 # Needs cargo (the tokens come from this checkout's zee: zee export-theme)
 # and python3.
@@ -32,7 +33,7 @@ done
 data="$dest/.local/share"
 
 if (( uninstall )); then
-    rm -rf "$data/color-schemes/Zee.colors" "$data/aurorae/themes/zee" \
+    rm -rf "$data/color-schemes/Zee.colors" "$data/aurorae/themes/zee" "$data/icons/Zee" \
         "$data/plasma/look-and-feel/io.github.paradigmpost.zee"
     echo "Removed. If Zee was selected, System Settings falls back to Breeze."
     exit 0
@@ -43,8 +44,8 @@ trap 'rm -rf "$work"' EXIT
 cargo run --quiet --release -p zee -- export-theme "$work/tokens"
 python3 plasma/theme/generate "$work/tokens/tokens.json" "$work/out"
 # Replace, so files a newer version dropped don't linger.
-rm -rf "$data/aurorae/themes/zee" "$data/plasma/look-and-feel/io.github.paradigmpost.zee"
+rm -rf "$data/aurorae/themes/zee" "$data/icons/Zee" "$data/plasma/look-and-feel/io.github.paradigmpost.zee"
 mkdir -p "$data"
 cp -r "$work/out/." "$data/"
 echo "Installed into $data. Pick \"Zee\" in System Settings → Global Theme"
-echo "(or under Colors / Window Decorations)."
+echo "(or under Colors / Window Decorations / Icons)."

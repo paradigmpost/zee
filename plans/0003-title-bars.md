@@ -77,8 +77,12 @@ Status (2026-12-15): color scheme and Aurorae decoration built; lock screen next
 - Decoration: a flat bar in `titleBar`/`titleBarInactive`, a 1 px `border` all round with 8 px (`radius.lg`) top corners, centered title, and –/□/✕ glyphs in `iconMuted` with a rounded `ghostElementHover` fill on hover (`error` for close). Maximized: square and borderless (normal Plasma; zee sessions hide the bar, §1).
   - The bar is `TitleHeight=32` (the panel's height), but Aurorae grows it to fit the title font: in the test the frame is 36 px taller than the window (bar plus borders), not 33. Worth pinning down with the lock screen work.
   - Aurorae's frame slicer sizes the corners from the side elements, so the side elements are as wide as the corner radius even though KWin's border is 1 px.
-- Test: `tests/ui/plasma-theme.sh` generates and installs into the nested session's data dir, selects the decoration, checks KWin loaded it (`supportInformation`) and that windows get a title bar, and screenshots focused and unfocused bars.
-- Not yet checked: hover and pressed states (needs pointer input in the test), and GTK apps through kde-gtk-config.
+- Icons "Zee" (`plasma/theme/icons/`): GTK apps that draw their own title bar (libadwaita like GNOME Files, GTK3 header bars) take its buttons from the icon theme (`window-{minimize,maximize,restore,close}-symbolic`), not from the KWin decoration. kde-gtk-config's `window_decorations.css` copies of the decoration's buttons are only read by the Breeze GTK theme, which we don't use. So the icon theme has just those four icons, in the decoration's shapes, and inherits Breeze Dark for everything else. The Global Theme selects it.
+  - The fallback is fixed at Breeze Dark: someone who uses another icon theme loses it by picking Zee's icons. Fine while this is opt-in.
+  - Symbolic icons are fill-only: GTK recolors them by forcing `fill`, which would fill in a stroked outline.
+  - libadwaita still draws its round gray button backgrounds; changing that would take GTK CSS (`~/.config/gtk-4.0/gtk.css`, which kde-gtk-config writes). Not planned.
+- Test: `tests/ui/plasma-theme.sh` generates and installs into the nested session's data dir, selects the decoration, checks KWin loaded it (`supportInformation`) and that windows get a title bar, and screenshots focused and unfocused bars. Then it opens a GTK3 and a libadwaita window (`tests/ui/gtk-window`), checks every window-control icon resolves to Zee's, and screenshots each. GTK reads its icon theme through the settings portal, from gsettings, so the test sets those, as kde-gtk-config would.
+- Not yet checked: hover and pressed states (needs pointer input in the test), and kde-gtk-config carrying the setting over in a real session.
 
 All of these are generated from the theme-token export (`0001` §1), so they can't drift from zee:
 - **A KDE color scheme** (`.colors`). Through kde-gtk-config, GTK apps get its colors too.

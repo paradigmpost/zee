@@ -54,4 +54,5 @@ Icons are compiled in (`lucide-static-svg`); there are no runtime asset files.
 | `dbus` | `dbus-run-session` gives each nested session its own bus. |
 | `spectacle` | Screenshots inside nested KWin (plan 0000 §3.7). |
 | `qt6-tools` | `qdbus6`: UI tests drive KWin over D-Bus (e.g. creating virtual desktops). |
+| `python-gobject`, `gtk3`, `gtk4`, `libadwaita` | `tests/ui/gtk-window`: GTK3 and libadwaita windows that draw their own title bar, for `tests/ui/plasma-theme.sh`. |
 | `cargo-about` 0.8.2 (`cargo install`) | `script/generate-licenses`. |
