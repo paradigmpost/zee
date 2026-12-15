@@ -21,6 +21,7 @@ env_logger.workspace = true
 gpui.workspace = true
 gpui_platform.workspace = true
 log.workspace = true
+lucide-static-svg.workspace = true
 menu.workspace = true
 theme.workspace = true
 ui.workspace = true

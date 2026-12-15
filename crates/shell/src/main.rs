@@ -4,7 +4,7 @@
 //! output, rendered with Zed's `ui` components and the built-in theme, with a
 //! grabbed xdg_popup menu anchored under a panel button.
 
-mod assets;
+mod icons;
 mod panel;
 mod theme_settings;
 
@@ -13,32 +13,31 @@ use std::{cell::RefCell, collections::HashMap, rc::Rc};
 use gpui::{App, DisplayEvent, DisplayId, KeyBinding, WindowHandle};
 use gpui_platform::application;
 
-use crate::{assets::DirAssets, panel::Panel, theme_settings::ShellThemeSettings};
+use crate::{icons::Icons, panel::Panel, theme_settings::ShellThemeSettings};
 
 fn main() {
     env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info")).init();
 
-    let assets = DirAssets::from_env();
-    let font_assets = DirAssets::from_env();
-    application().with_assets(assets).run(move |cx: &mut App| {
-        font_assets.load_fonts(cx);
-        theme::init(theme::LoadThemes::JustBase, cx);
-        theme::set_theme_settings_provider(Box::new(ShellThemeSettings::new()), cx);
-        menu::init();
-        bind_menu_keys(cx);
+    application()
+        .with_assets(Icons::default())
+        .run(move |cx: &mut App| {
+            theme::init(theme::LoadThemes::JustBase, cx);
+            theme::set_theme_settings_provider(Box::new(ShellThemeSettings::new()), cx);
+            menu::init();
+            bind_menu_keys(cx);
 
-        let panels = Panels::default();
-        for display in cx.displays() {
-            panels.open(display.id(), cx);
-        }
+            let panels = Panels::default();
+            for display in cx.displays() {
+                panels.open(display.id(), cx);
+            }
 
-        cx.observe_displays(move |event, cx| match event {
-            DisplayEvent::Added(id) => panels.open(id, cx),
-            DisplayEvent::Removed(id) => panels.close(id, cx),
-            _ => {}
-        })
-        .detach();
-    });
+            cx.observe_displays(move |event, cx| match event {
+                DisplayEvent::Added(id) => panels.open(id, cx),
+                DisplayEvent::Removed(id) => panels.close(id, cx),
+                _ => {}
+            })
+            .detach();
+        });
 }
 
 /// The panel per display. A slot is `None` while its window is still opening.

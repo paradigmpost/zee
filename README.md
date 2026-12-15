@@ -13,7 +13,7 @@ cargo build
 script/nested kwin --outputs 2    # or: script/nested niri
 ```
 
-`script/nested` runs zee in a nested compositor with its own D-Bus session. Set `ZEE_ASSETS_DIR` to a directory with `icons/` and `fonts/` for now. Scripted input and screenshots: plan 0000 §3.7.
+`script/nested` runs zee in a nested compositor with its own D-Bus session. Scripted input and screenshots: plan 0000 §3.7. System packages for building and running: [`SYS_DEPS.md`](SYS_DEPS.md).
 
 ## Gotchas
 

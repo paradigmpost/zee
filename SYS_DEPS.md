@@ -1,0 +1,38 @@
+# System dependencies
+
+What the machine itself needs, beyond the crates Cargo fetches: a starting point for packaging. Package names are Arch's.
+
+## Runtime
+
+| Package | Why |
+|---|---|
+| `kwin` (6.8+) or `niri` (26.04+) | The compositor zee runs under: layer-shell, xdg-popup. |
+| `wayland` | `libwayland-client`, loaded at startup. |
+| `libxkbcommon` | Keyboard keymaps; linked. |
+| `vulkan-icd-loader` + a Vulkan driver (`vulkan-intel`, `vulkan-radeon`, `nvidia-utils`, …) | GPUI renders with wgpu on Vulkan. |
+| `mesa` / `libglvnd` | EGL; wgpu loads it while probing backends. |
+| `dbus` (session bus) | Portals and accessibility (AccessKit/AT-SPI); later, every system service. |
+| `ttf-ibm-plex` | UI font: Zed's `.ZedSans` is IBM Plex Sans. |
+| `ttf-lilex` | Monospace font: Zed's `.ZedMono` is Lilex (shortcut hints, some labels). |
+
+Icons are compiled in (`lucide-static-svg`); there are no runtime asset files.
+
+## Build
+
+| Package | Why |
+|---|---|
+| `rust` (1.100+) | Arch's toolchain; no rustup (see README). |
+| `gcc` | Linker and C compiler for `-sys` crates. |
+| `pkgconf` | How `-sys` crates find the libraries below. |
+| `git` | Git dependencies (our Zed and GPUI forks); `.cargo/config.toml` fetches with the git CLI. |
+| `freetype2`, `fontconfig` | Linked by `font-kit` at build time. |
+| `libxkbcommon`, `wayland` | Headers and pkg-config files (shipped in the runtime packages on Arch). |
+
+## Development and testing
+
+| Package | Why |
+|---|---|
+| `kwin`, `niri` | Nested compositors for `script/nested`. |
+| `dbus` | `dbus-run-session` gives each nested session its own bus. |
+| `spectacle` | Screenshots inside nested KWin (plan 0000 §3.7). |
+| `cargo-about` 0.8.2 (`cargo install`) | `script/generate-licenses`. |

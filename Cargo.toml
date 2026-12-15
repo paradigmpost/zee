@@ -24,6 +24,7 @@ menu = { git = "https://github.com/paradigmpost/zed", branch = "zee-trunk" }
 
 anyhow = "1"
 log = "0.4"
+lucide-static-svg = "1"
 env_logger = "0.11"
 chrono = "0.4"
 wayland-client = "0.31"
