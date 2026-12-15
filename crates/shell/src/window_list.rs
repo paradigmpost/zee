@@ -40,7 +40,16 @@ struct Entry {
 
 /// The windows to list, most recently focused first. Windows that ask to be
 /// left out of taskbars are; minimized ones stay (shown dimmed).
+///
+/// The checked one is the window the button shows: the focused one or, when
+/// the compositor reports none (niri, while the list's popover holds the
+/// keyboard), the most recently focused one.
 fn entries(snapshot: &Snapshot) -> Vec<Entry> {
+    let checked = snapshot
+        .focused_window()
+        .or_else(|| snapshot.windows_by_recency().next())
+        .filter(|window| !window.skip_taskbar)
+        .map(|window| window.id);
     snapshot
         .windows_by_recency()
         .filter(|window| !window.skip_taskbar)
@@ -73,7 +82,7 @@ fn entries(snapshot: &Snapshot) -> Vec<Entry> {
                 id: window.id,
                 title: title.into(),
                 app_id: window.app_id.clone().into(),
-                focused: window.focused,
+                focused: Some(window.id) == checked,
                 minimized: window.minimized,
                 elsewhere,
             }
@@ -321,5 +330,24 @@ mod tests {
                 ("app", false, true, None),
             ]
         );
+    }
+
+    #[test]
+    fn checks_the_most_recent_window_when_none_is_focused() {
+        let mut snapshot = Snapshot::default();
+        snapshot.apply(workspace("a", 0, true));
+        snapshot.apply(Event::WindowChanged(window(1, "One", "a")));
+        snapshot.apply(Event::WindowChanged(CoreWindow {
+            focused: true,
+            ..window(2, "Two", "a")
+        }));
+        // The list's popover takes the keyboard: niri reports no focus.
+        snapshot.apply(Event::WindowChanged(window(2, "Two", "a")));
+
+        let checked: Vec<_> = entries(&snapshot)
+            .iter()
+            .map(|e| (e.title.to_string(), e.focused))
+            .collect();
+        assert_eq!(checked, [("Two".into(), true), ("One".into(), false)]);
     }
 }
