@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Installs zee's look for Plasma (plasma/theme, plans/0003 §2): a color scheme,
+# an Aurorae window decoration and a Global Theme that selects both, generated
+# from zee's theme tokens. Optional, and separate from the session
+# (script/install-session): it works in normal Plasma too.
+#
+#   script/install-plasma-theme              install for this user
+#   script/install-plasma-theme --uninstall  remove what it installed
+#   script/install-plasma-theme --dest DIR   install into DIR as if it were $HOME
+#
+# Installs (all under ~/.local/share):
+#   color-schemes/Zee.colors
+#   aurorae/themes/zee/
+#   plasma/look-and-feel/io.github.paradigmpost.zee/
+# Nothing is applied: pick "Zee" in System Settings → Global Theme (or only
+# its Colors or Window Decorations).
+#
+# Needs cargo (the tokens come from this checkout's zee: zee export-theme)
+# and python3.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+dest="$HOME"; uninstall=0
+while (( $# )); do
+    case "$1" in
+        --uninstall) uninstall=1 ;;
+        --dest) dest="$2"; shift ;;
+        *) echo "usage: $0 [--uninstall] [--dest DIR]" >&2; exit 2 ;;
+    esac
+    shift
+done
+data="$dest/.local/share"
+
+if (( uninstall )); then
+    rm -rf "$data/color-schemes/Zee.colors" "$data/aurorae/themes/zee" \
+        "$data/plasma/look-and-feel/io.github.paradigmpost.zee"
+    echo "Removed. If Zee was selected, System Settings falls back to Breeze."
+    exit 0
+fi
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+cargo run --quiet --release -p zee -- export-theme "$work/tokens"
+python3 plasma/theme/generate "$work/tokens/tokens.json" "$work/out"
+# Replace, so files a newer version dropped don't linger.
+rm -rf "$data/aurorae/themes/zee" "$data/plasma/look-and-feel/io.github.paradigmpost.zee"
+mkdir -p "$data"
+cp -r "$work/out/." "$data/"
+echo "Installed into $data. Pick \"Zee\" in System Settings → Global Theme"
+echo "(or under Colors / Window Decorations)."

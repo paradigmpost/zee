@@ -69,6 +69,17 @@ Built as described below:
 
 ## 2. A Zed look for KWin and GTK (after `0001` §1)
 
+Status (2026-12-15): color scheme and Aurorae decoration built; lock screen next (`0001` §2), then this section is done.
+- `plasma/theme/` is its own optional package, installed by `script/install-plasma-theme` into `~/.local/share` (`--uninstall`, `--dest`). Nothing is applied; you pick "Zee" in System Settings.
+  - `generate` (python3, stdlib only) reads `zee export-theme`'s `tokens.json` and writes `color-schemes/Zee.colors`, `aurorae/themes/zee/` and `plasma/look-and-feel/io.github.paradigmpost.zee/`. Translucent token colors are flattened onto `background`, since neither format has alpha.
+  - `aurorae/*.in` are templates (`$name` placeholders); `button.svg.in` becomes one SVG per button, with the glyphs in `generate`.
+  - The tokens gained `editorBackground`, for the color scheme's View group (lists, text fields).
+- Decoration: a flat bar in `titleBar`/`titleBarInactive`, a 1 px `border` all round with 8 px (`radius.lg`) top corners, centered title, and –/□/✕ glyphs in `iconMuted` with a rounded `ghostElementHover` fill on hover (`error` for close). Maximized: square and borderless (normal Plasma; zee sessions hide the bar, §1).
+  - The bar is `TitleHeight=32` (the panel's height), but Aurorae grows it to fit the title font: in the test the frame is 36 px taller than the window (bar plus borders), not 33. Worth pinning down with the lock screen work.
+  - Aurorae's frame slicer sizes the corners from the side elements, so the side elements are as wide as the corner radius even though KWin's border is 1 px.
+- Test: `tests/ui/plasma-theme.sh` generates and installs into the nested session's data dir, selects the decoration, checks KWin loaded it (`supportInformation`) and that windows get a title bar, and screenshots focused and unfocused bars.
+- Not yet checked: hover and pressed states (needs pointer input in the test), and GTK apps through kde-gtk-config.
+
 All of these are generated from the theme-token export (`0001` §1), so they can't drift from zee:
 - **A KDE color scheme** (`.colors`). Through kde-gtk-config, GTK apps get its colors too.
 - **A KWin decoration.**

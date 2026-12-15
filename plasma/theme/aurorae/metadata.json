@@ -1,0 +1,10 @@
+{
+    "KPlugin": {
+        "Authors": [{ "Name": "zee" }],
+        "Description": "Zed-styled window title bars, generated from zee's theme",
+        "Id": "zee",
+        "License": "GPL-3.0-or-later",
+        "Name": "Zee",
+        "Website": "https://github.com/paradigmpost/zee"
+    }
+}

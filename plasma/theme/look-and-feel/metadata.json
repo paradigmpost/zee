@@ -1,0 +1,12 @@
+{
+    "KPackageStructure": "Plasma/LookAndFeel",
+    "KPlugin": {
+        "Authors": [{ "Name": "zee" }],
+        "Description": "Zed's look for Plasma: colors and window title bars from zee's theme",
+        "Id": "io.github.paradigmpost.zee",
+        "License": "GPL-3.0-or-later",
+        "Name": "Zee",
+        "Version": "0.1",
+        "Website": "https://github.com/paradigmpost/zee"
+    }
+}

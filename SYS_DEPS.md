@@ -25,6 +25,14 @@ For the "Plasma (zee)" login (`script/install-session`). zee replaces only plasm
 | `plasma-workspace` | `startplasma-wayland`, which `zee-session` runs, and the Plasma services zee keeps (plan 0000 Phase 1). |
 | `kde-gtk-config` | Syncs Plasma's appearance into GTK apps: colors, fonts, icons, cursor, the title-bar button layout and the KWin decoration's buttons. Without it GTK apps fall back to GNOME's defaults, e.g. Zen's title bar (plan 0003). |
 
+### For the Plasma theme
+
+For `script/install-plasma-theme` (`plasma/theme/`), which also needs a Plasma session to use it.
+
+| Package | Why |
+|---|---|
+| `python` | `plasma/theme/generate` turns zee's theme tokens into the color scheme and decoration (stdlib only). |
+
 Icons are compiled in (`lucide-static-svg`); there are no runtime asset files.
 
 ## Build

@@ -55,6 +55,7 @@ fn tokens() -> Result<Value> {
         // Surfaces, back to front.
         ("background", c.background),
         ("surface", c.surface_background),
+        ("editorBackground", c.editor_background),
         ("elevatedSurface", c.elevated_surface_background),
         ("panel", c.panel_background),
         ("titleBar", c.title_bar_background),

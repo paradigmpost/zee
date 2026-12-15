@@ -1,0 +1,6 @@
+[kdeglobals][General]
+ColorScheme=Zee
+
+[kwinrc][org.kde.kdecoration2]
+library=org.kde.kwin.aurorae
+theme=__aurorae__svg__zee
