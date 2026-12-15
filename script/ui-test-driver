@@ -95,8 +95,24 @@ run_scenario() {
             case "$COMPOSITOR" in
                 kwin) spectacle -b -n -f -o "$dir/$1.png" >/dev/null 2>&1 ;;
                 niri) niri msg action screenshot-screen >/dev/null 2>&1; sleep 0.5
-                      mv "$OUT/screenshot.png" "$dir/$1.png" 2>/dev/null ;;
+                      mv "$OUT/screenshot.png" "$dir/$1.png" 2>/dev/null
+                      close_niri_notification ;;
             esac
+        }
+        # niri posts "Screenshot captured" as a notification, and zee shows it
+        # over the top-right corner: close it again (by its id in zee's log).
+        close_niri_notification() {
+            local _ id
+            for _ in $(seq 20); do
+                id=$(since | sed -n 's/.*notification: id=\([0-9]*\) app="niri".*/\1/p' | tail -1)
+                if [[ -n $id ]]; then
+                    gdbus call --session --dest org.freedesktop.Notifications \
+                        --object-path /org/freedesktop/Notifications \
+                        --method org.freedesktop.Notifications.CloseNotification "$id" >/dev/null 2>&1
+                    sleep 0.3; return 0
+                fi
+                sleep 0.1
+            done
         }
         declare -A windows=()
         window() {

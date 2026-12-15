@@ -12,18 +12,6 @@ close_call() {
         --method org.freedesktop.Notifications.CloseNotification "$1" >/dev/null
 }
 away() { input move $(( OUT_X[0] + OUT_W[0] / 2 )) $(( OUT_H[0] / 2 )) sleep 200; }
-# niri posts its own "Screenshot captured" notification: close it again.
-snap() {
-    shot "$1"
-    [[ $COMPOSITOR == niri ]] || return 0
-    local n id
-    for n in $(seq 30); do
-        id=$(since | sed -n 's/.*notification: id=\([0-9]*\) app="niri".*/\1/p' | tail -1)
-        [[ -n $id ]] && { close_call "$id"; sleep 0.3; return 0; }
-        sleep 0.1
-    done
-}
-
 expect 'serving notifications as org.freedesktop.Notifications'
 # The stack opens on the focused output: put the pointer on the first one.
 away
@@ -32,7 +20,7 @@ step show
 id=$(send "Hello" "Some <b>bold</b> &amp; plain text")
 expect "notification: id=$id app=\"zee test\" summary=\"Hello\" urgency=1 timeout=8000ms"
 sleep 0.5
-snap 1-show
+shot 1-show
 
 step click-dismisses
 click $body_x $body_y
@@ -64,7 +52,7 @@ id=$(send -t 0 "First")
 send -r "$id" -t 0 "Second" >/dev/null
 expect "notification: id=$id .*summary=\"Second\""
 sleep 0.5
-snap 2-replaced
+shot 2-replaced
 close_call "$id"
 expect "notification closed: id=$id reason=3"
 reject "notification closed: id=$id reason=1"
@@ -73,7 +61,7 @@ step critical
 id=$(send -u critical "Critical" "Stays until dismissed")
 expect "notification: id=$id .*urgency=2 timeout=never"
 sleep 0.5
-snap 3-critical
+shot 3-critical
 click $body_x $body_y
 expect "notification closed: id=$id reason=2"
 
@@ -82,7 +70,7 @@ timeout 10 notify-send --wait -a "zee test" -t 0 -A default=Open -A later=Later 
 waiter=$!
 expect 'summary="Act on me"'
 sleep 0.5
-snap 4-actions
+shot 4-actions
 click $body_x $body_y
 expect 'notification action: id=[0-9]+ key=default'
 wait $waiter
@@ -92,6 +80,6 @@ step stack
 for n in 1 2 3; do send -t 0 "Stacked $n" >/dev/null; done
 expect 'summary="Stacked 3"'
 sleep 0.5
-snap 5-stack
+shot 5-stack
 zee_msg notifications-clear
 expect 'notification closed: .*reason=2'
