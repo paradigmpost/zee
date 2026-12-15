@@ -17,6 +17,7 @@ const ICONS: &[(IconName, Lucide)] = &[
     (IconName::MagnifyingGlass, Lucide::Search),
     (IconName::ChevronDown, Lucide::ChevronDown),
     (IconName::Settings, Lucide::Settings),
+    (IconName::Close, Lucide::X),
 ];
 
 /// Serves icons from the embedded Lucide catalog. Fonts come from the system

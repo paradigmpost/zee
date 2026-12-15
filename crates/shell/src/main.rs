@@ -9,6 +9,7 @@ mod commands;
 mod compositor;
 mod icons;
 mod launcher;
+mod notifications;
 mod panel;
 mod popover;
 mod switcher;
@@ -64,6 +65,7 @@ fn main() {
             switcher::init(cx);
             text_input::init(cx);
             launcher::init(cx);
+            notifications::init(cx);
 
             let panels = Panels::default();
             let backgrounds = background::Backgrounds::default();
