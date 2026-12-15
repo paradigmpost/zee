@@ -331,7 +331,8 @@ impl LauncherView {
             return;
         };
         let result = exec::launch_command(&entry).and_then(|argv| {
-            exec::spawn(&argv, entry.path.as_deref())?;
+            let app_id = entry.id.strip_suffix(".desktop").unwrap_or(&entry.id);
+            exec::spawn(&argv, entry.path.as_deref(), app_id)?;
             Ok(argv)
         });
         match result {

@@ -62,6 +62,8 @@ expect 'launcher matches: query="" .*top=\[zee-test-one.desktop'
 palette
 click $(( PX + PW / 2 )) "$(first_row_y)"
 expect "launched: id=zee-test-one.desktop exec=$BIN/zee-dev-window --title Launched --app-id $tag\$"
+# The nested session's private bus has no systemd: no scope, launched anyway.
+expect 'app scope: pid=[0-9]+ none'
 expect 'launcher closed'
 [[ $COMPOSITOR == kwin ]] && expect 'focused window: title="Launched"'
 shot 2-launched-by-click

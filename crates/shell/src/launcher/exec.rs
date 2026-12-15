@@ -111,8 +111,9 @@ fn expand_inline(text: &str, entry: &DesktopEntry) -> String {
 
 /// Starts `argv` detached from zee: its own process group, no inherited
 /// stdio, reaped by a thread so it never lingers as a zombie. It keeps
-/// running when zee exits.
-pub fn spawn(argv: &[String], working_dir: Option<&Path>) -> Result<u32> {
+/// running when zee exits. The thread also moves it into its own systemd
+/// scope ([`move_to_scope`]) when there is a systemd user manager.
+pub fn spawn(argv: &[String], working_dir: Option<&Path>, app_id: &str) -> Result<u32> {
     use std::os::unix::process::CommandExt as _;
     let (program, args) = argv.split_first().context("empty command line")?;
     let mut command = Command::new(program);
@@ -132,13 +133,64 @@ pub fn spawn(argv: &[String], working_dir: Option<&Path>) -> Result<u32> {
         .spawn()
         .with_context(|| format!("spawning {program:?}"))?;
     let pid = child.id();
+    let app_id = app_id.to_string();
     std::thread::Builder::new()
         .name(format!("reap-{pid}"))
         .spawn(move || {
+            // Stable format: tests/ui/launcher.sh matches on it.
+            match move_to_scope(&app_id, pid) {
+                Ok(unit) => log::info!("app scope: pid={pid} unit={unit}"),
+                Err(err) => log::info!("app scope: pid={pid} none ({err:#})"),
+            }
             child.wait().ok();
         })
         .ok();
     Ok(pid)
+}
+
+/// Moves a freshly launched app into a transient scope of the systemd user
+/// manager, `app-zee-<app id>-<pid>.scope`, as GNOME Shell and Plasma do
+/// (systemd's "Desktop Environment Integration" naming). Its processes then
+/// live outside zee's cgroup: restarting or stopping zee's own unit doesn't
+/// take them down, and resource use and OOM handling are per app.
+///
+/// Fails harmlessly where the session bus has no systemd, e.g. the private
+/// bus of a nested test session.
+pub fn move_to_scope(app_id: &str, pid: u32) -> Result<String> {
+    use zbus::zvariant::{OwnedObjectPath, Value};
+    let unit = scope_name(app_id, pid);
+    let connection = zbus::blocking::Connection::session()?;
+    let properties: Vec<(&str, Value)> = vec![
+        ("PIDs", Value::from(vec![pid])),
+        ("CollectMode", Value::from("inactive-or-failed")),
+    ];
+    let aux: Vec<(&str, Vec<(&str, Value)>)> = Vec::new();
+    connection
+        .call_method(
+            Some("org.freedesktop.systemd1"),
+            "/org/freedesktop/systemd1",
+            Some("org.freedesktop.systemd1.Manager"),
+            "StartTransientUnit",
+            &(unit.as_str(), "fail", properties, aux),
+        )?
+        .body()
+        .deserialize::<OwnedObjectPath>()?;
+    Ok(unit)
+}
+
+/// `app-zee-<escaped app id>-<pid>.scope`. The app id is escaped the way
+/// `systemd-escape` does it, so its own dashes can't be confused with the
+/// separators.
+pub fn scope_name(app_id: &str, pid: u32) -> String {
+    let mut escaped = String::new();
+    for (i, byte) in app_id.bytes().enumerate() {
+        match byte {
+            b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' | b':' | b'_' => escaped.push(byte as char),
+            b'.' if i > 0 => escaped.push('.'),
+            _ => escaped.push_str(&format!("\\x{byte:02x}")),
+        }
+    }
+    format!("app-zee-{escaped}-{pid}.scope")
 }
 
 /// The full argv for `entry`, wrapped for a terminal if it asks for one.
@@ -152,6 +204,53 @@ pub fn launch_command(entry: &DesktopEntry) -> Result<Vec<String>> {
         argv.insert(0, terminal.to_string_lossy().into_owned());
     }
     Ok(argv)
+}
+
+#[cfg(test)]
+mod scope_tests {
+    use super::scope_name;
+
+    #[test]
+    fn scope_names_escape_like_systemd() {
+        assert_eq!(
+            scope_name("org.kde.dolphin", 42),
+            "app-zee-org.kde.dolphin-42.scope"
+        );
+        assert_eq!(
+            scope_name("google-chrome", 7),
+            "app-zee-google\\x2dchrome-7.scope"
+        );
+        assert_eq!(scope_name(".hidden", 1), "app-zee-\\x2ehidden-1.scope");
+    }
+
+    /// Talks to the real systemd user manager: run it by hand with
+    /// `cargo test -p zee scope -- --ignored`. It moves a 5-second `sleep`
+    /// into a scope, which systemd removes once `sleep` exits.
+    #[test]
+    #[ignore]
+    fn moves_a_process_into_a_scope() {
+        let mut child = std::process::Command::new("sleep")
+            .arg("5")
+            .spawn()
+            .unwrap();
+        let unit = super::move_to_scope("zee-scope-test", child.id()).unwrap();
+        // systemd runs the start job asynchronously.
+        let unified = || {
+            let cgroup = std::fs::read_to_string(format!("/proc/{}/cgroup", child.id())).unwrap();
+            let line = cgroup
+                .lines()
+                .find(|line| line.starts_with("0::"))
+                .map(str::to_string);
+            line.unwrap_or(cgroup)
+        };
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
+        while !unified().ends_with(&format!("/{unit}")) && std::time::Instant::now() < deadline {
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        assert!(unified().ends_with(&format!("/{unit}")), "{}", unified());
+        child.kill().ok();
+        child.wait().ok();
+    }
 }
 
 #[cfg(test)]
