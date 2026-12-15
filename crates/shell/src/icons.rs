@@ -13,6 +13,7 @@ use ui::IconName;
 /// as empty space and is logged once.
 const ICONS: &[(IconName, Lucide)] = &[
     (IconName::Check, Lucide::Check),
+    (IconName::ChevronDown, Lucide::ChevronDown),
     (IconName::Settings, Lucide::Settings),
 ];
 

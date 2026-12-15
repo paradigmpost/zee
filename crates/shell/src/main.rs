@@ -10,6 +10,7 @@ mod panel;
 mod popover;
 mod theme_settings;
 mod tray;
+mod window_list;
 
 use std::{cell::RefCell, collections::HashMap, rc::Rc};
 

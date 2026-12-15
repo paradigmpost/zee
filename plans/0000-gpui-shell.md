@@ -301,7 +301,7 @@ Also confirmed: Zed's `[patch.crates-io]` entries for `calloop`, `async-process`
 **Phase 2: Launcher, window list, Alt-Tab**
 - **Entry points (built first, shared):** `zee msg <command>` calls the running zee over D-Bus (`io.github.paradigmpost.Zee`, `Run(command)`; `crates/shell/src/commands.rs`). Features register named commands. Compositor keybindings call these; zee **doesn't grab global keys** (§4).
 - **Launcher** in Zed command-palette style: desktop entries, fuzzy match, launch.
-- **Window list:** a panel dropdown to switch between open windows (most recently focused first; `Snapshot::windows_by_recency`).
+- **Window list:** a panel dropdown to switch between open windows (most recently focused first; `Snapshot::windows_by_recency`). **Built:** the focused window's title is a button (chevron; "Windows" when nothing is focused) that opens a left-aligned popover (`popover::Anchor` with `Align::Left`) holding a persistent `ui::ContextMenu`, rebuilt live from the compositor snapshot (`crates/shell/src/window_list.rs`). Rows: focused window checked, app id muted, minimized windows dimmed and noted, windows on an inactive workspace noted with its name; `skip_taskbar` windows left out. Choosing sends `FocusWindow`; KWin switches desktop and unminimizes by itself. Tested in `tests/ui/window-list.sh` (KWin only until Phase 3).
 - **Alt-Tab:** a GPUI switcher overlay on both compositors, in most-recently-used order, without thumbnails. The compositor binds Alt+Tab to a zee command; the overlay takes the keyboard and commits on Alt release. A themed QML layout for KWin's own switcher is an unaccepted alternative: `0400-kwin-qml-alt-tab.md`.
 
 **Phase 3: niri backend**
