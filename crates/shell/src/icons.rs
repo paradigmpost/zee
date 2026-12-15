@@ -12,7 +12,9 @@ use ui::IconName;
 /// enums, so a rename on either side fails the build. An unlisted icon renders
 /// as empty space and is logged once.
 const ICONS: &[(IconName, Lucide)] = &[
+    (IconName::Box, Lucide::Box),
     (IconName::Check, Lucide::Check),
+    (IconName::MagnifyingGlass, Lucide::Search),
     (IconName::Settings, Lucide::Settings),
 ];
 

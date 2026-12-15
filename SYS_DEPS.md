@@ -14,6 +14,7 @@ What the machine itself needs, beyond the crates Cargo fetches: a starting point
 | `dbus` (session bus) | Portals and accessibility (AccessKit/AT-SPI); later, every system service. |
 | `ttf-ibm-plex` | UI font: Zed's `.ZedSans` is IBM Plex Sans. |
 | `ttf-lilex` | Monospace font: Zed's `.ZedMono` is Lilex (shortcut hints, some labels). |
+| `xdg-terminal-exec` (optional) | The launcher runs `Terminal=true` apps through it; without it they don't launch. |
 
 Icons are compiled in (`lucide-static-svg`); there are no runtime asset files.
 
