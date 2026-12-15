@@ -1,0 +1,52 @@
+# The panel's gear menu: a grabbing xdg_popup anchored to the gear button.
+# Layout assumption: the gear sits 18 px from the right edge of the first
+# output, and "Power Profile…" is the last row of the menu, below and left of it.
+gear_x=$(( OUT_X[0] + OUT_W[0] - 18 )); gear_y=16
+entry_x=$(( gear_x - 100 )); entry_y=120
+
+step open
+click $gear_x $gear_y
+expect "menu opened: display=${OUT_ID[0]}"
+shot 1-open
+
+step keyboard-navigation
+if [[ $COMPOSITOR == kwin ]]; then
+    key 108; key 108          # down, down: Night Light -> Display Configuration -> Power Profile
+    shot 2-keys
+    key 28                    # enter
+    expect 'power profile clicked'
+    expect 'menu closed'
+fi
+
+step escape
+if [[ $COMPOSITOR == kwin ]]; then
+    click $gear_x $gear_y
+    key 1                     # escape
+    expect 'menu closed'
+    shot 3-escape
+fi
+
+step outside-click
+click $gear_x $gear_y
+click $(( OUT_X[0] + OUT_W[0] / 2 )) $(( OUT_H[0] / 2 ))
+expect 'menu closed'
+shot 4-outside
+
+step gear-toggles
+click $gear_x $gear_y
+click $gear_x $gear_y
+expect 'menu opened'
+expect 'menu closed'
+shot 5-toggle
+
+step panel-click
+click $gear_x $gear_y
+click $(( OUT_X[0] + OUT_W[0] / 2 )) 16
+expect 'menu closed'
+
+step entry-click
+click $gear_x $gear_y
+click $entry_x $entry_y
+expect 'power profile clicked'
+expect 'menu closed'
+shot 6-entry

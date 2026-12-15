@@ -1,0 +1,98 @@
+#!/usr/bin/env bash
+# Runs inside the nested session started by script/ui-test; not for direct use.
+#   ui-test-driver <compositor> <out-dir> <scenario.sh>...
+#
+# Scenario API (scenarios are bash, sourced in a subshell):
+#   OUT_X[i] OUT_Y[i] OUT_W[i] OUT_H[i] OUT_ID[i]   outputs, left to right
+#   COMPOSITOR                                    kwin | niri
+#   click X Y [settle-ms]   move there, left-click, wait (default 600 ms)
+#   key CODE [settle-ms]    evdev key code; skipped on niri (no virtual keyboard)
+#   step NAME               start a step: later expectations see only new log lines
+#   expect REGEX            the log (since the last step) must match
+#   reject REGEX            ... must not match
+#   shot NAME               screenshot of the whole session
+set -uo pipefail
+cd "$(dirname "$0")/.."
+
+COMPOSITOR="$1"; OUT="$2"; shift 2
+BIN="$(pwd)/target/debug"
+results="$OUT/results"
+: >"$results"
+
+finish() {
+    [[ "$COMPOSITOR" == niri ]] && niri msg action quit --skip-confirmation >/dev/null 2>&1
+}
+trap finish EXIT
+
+run_scenario() {
+    local file="$1" name; name="$(basename "$file" .sh)"
+    local dir="$OUT/$name"; mkdir -p "$dir"
+    LOG="$dir/zee.log"
+    RUST_LOG=info,zbus=warn "$BIN/zee" >"$LOG" 2>&1 &
+    local zee=$!
+
+    # Wait until every output has a panel (the count stops growing for 1 s).
+    local n=0 last=-1 stable=0
+    for _ in $(seq 100); do
+        n=$(grep -c 'panel ready:' "$LOG" || true)
+        if (( n > 0 && n == last )); then (( ++stable >= 10 )) && break; else stable=0; fi
+        last=$n; sleep 0.1
+    done
+    if (( n == 0 )); then
+        echo "FAIL $name: no panel ready (see $LOG)" >>"$results"
+        kill $zee 2>/dev/null; wait $zee 2>/dev/null; return
+    fi
+
+    (
+        OUT_X=(); OUT_Y=(); OUT_W=(); OUT_H=(); OUT_ID=()
+        while read -r id x y w h; do
+            OUT_ID+=("$id"); OUT_X+=("$x"); OUT_Y+=("$y"); OUT_W+=("$w"); OUT_H+=("$h")
+        done < <(sed -nE 's/.*panel ready: display=([0-9]+) x=([-0-9.]+) y=([-0-9.]+) w=([0-9.]+) h=([0-9.]+).*/\1 \2 \3 \4 \5/p' "$LOG" \
+                 | awk '{printf "%s %d %d %d %d\n", $1, $2, $3, $4, $5}' | sort -k2,2n)
+        extent=()
+        if [[ "$COMPOSITOR" == niri ]]; then
+            local right=0 bottom=0
+            for i in "${!OUT_X[@]}"; do
+                (( OUT_X[i] + OUT_W[i] > right )) && right=$(( OUT_X[i] + OUT_W[i] ))
+                (( OUT_Y[i] + OUT_H[i] > bottom )) && bottom=$(( OUT_Y[i] + OUT_H[i] ))
+            done
+            extent=(--extent "${right}x${bottom}")
+        fi
+        failed=0; mark=0; current=start
+        input() { "$BIN/zee-dev-input" "${extent[@]}" "$@" >/dev/null; }
+        click() { input move "$1" "$2" click sleep "${3:-600}"; }
+        key() {
+            [[ "$COMPOSITOR" == kwin ]] || return 0
+            input key "$1" sleep "${2:-400}"
+        }
+        step() { current="$1"; mark=$(wc -l <"$LOG"); }
+        since() { tail -n +"$((mark + 1))" "$LOG"; }
+        fail() { echo "FAIL $name/$current: $1" >>"$results"; failed=1; }
+        expect() { since | grep -qE "$1" || fail "expected /$1/"; }
+        reject() { ! since | grep -qE "$1" || fail "unexpected /$1/"; }
+        shot() {
+            case "$COMPOSITOR" in
+                kwin) spectacle -b -n -f -o "$dir/$1.png" >/dev/null 2>&1 ;;
+                niri) niri msg action screenshot-screen >/dev/null 2>&1; sleep 0.5
+                      mv "$OUT/screenshot.png" "$dir/$1.png" 2>/dev/null ;;
+            esac
+        }
+        # shellcheck disable=SC1090
+        source "$file"
+        exit $failed
+    )
+    local scenario_failed=$?
+
+    if ! kill -0 $zee 2>/dev/null; then
+        echo "FAIL $name: zee exited during the scenario (see $LOG)" >>"$results"
+        scenario_failed=1
+    fi
+    if grep -qE 'panicked|protocol error|Protocol error' "$LOG"; then
+        echo "FAIL $name: panic or protocol error in $LOG" >>"$results"
+        scenario_failed=1
+    fi
+    kill $zee 2>/dev/null; wait $zee 2>/dev/null
+    (( scenario_failed )) || echo "PASS $name" >>"$results"
+}
+
+for scenario in "$@"; do run_scenario "$scenario"; done

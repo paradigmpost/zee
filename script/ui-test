@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# Scripted UI tests: run zee in a nested compositor, drive it with
+# zee-dev-input, and check its log. See plans/0000-gpui-shell.md §3.7.
+#
+#   script/ui-test [kwin|niri|all] [scenario...]
+#
+# Scenarios are tests/ui/<name>.sh (default: all of them); each gets a fresh
+# zee. Screenshots and logs go to target/ui-test/<compositor>/<scenario>/.
+# Exits non-zero if any expectation fails or zee dies.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+target="${1:-all}"; shift || true
+scenarios=()
+for name in "$@"; do scenarios+=("tests/ui/${name%.sh}.sh"); done
+[[ ${#scenarios[@]} -gt 0 ]] || scenarios=(tests/ui/*.sh)
+
+cargo build --workspace --quiet
+
+run() {
+    local compositor="$1" out="target/ui-test/$1"
+    rm -rf "$out"; mkdir -p "$out"
+    out="$(pwd)/$out"
+    local driver=(script/ui-test-driver "$compositor" "$out" "${scenarios[@]}")
+    case "$compositor" in
+        kwin)
+            script/nested kwin --outputs 2 --size 1280x720 -- "${driver[@]}" \
+                >"$out/compositor.log" 2>&1 || true ;;
+        niri)
+            printf 'screenshot-path "%s/screenshot.png"\nhotkey-overlay { skip-at-startup; }\n' \
+                "$out" >"$out/niri.kdl"
+            script/nested niri --config "$out/niri.kdl" -- "${driver[@]}" \
+                >"$out/compositor.log" 2>&1 || true ;;
+        *) echo "unknown compositor: $compositor (kwin|niri|all)" >&2; exit 2 ;;
+    esac
+    if [[ ! -s "$out/results" ]]; then
+        echo "$compositor: no results; see $out/compositor.log" >&2
+        return 1
+    fi
+    sed "s/^/$compositor: /" "$out/results"
+    ! grep -q '^FAIL' "$out/results"
+}
+
+status=0
+case "$target" in
+    all) run kwin || status=1; run niri || status=1 ;;
+    *) run "$target" || status=1 ;;
+esac
+exit $status

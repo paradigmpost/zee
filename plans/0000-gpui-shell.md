@@ -192,16 +192,12 @@ Your real session is KWin Wayland (`wayland-1`) with XWayland on `:0`. The GPU c
   - GPUI draws with Vulkan, and the only Vulkan drivers installed are Intel's. The CPU-only driver (lavapipe, `vulkan-swrast`) isn't installed, so a GPUI app on `:99` won't render.
 - **Main approach: nested compositors** running as windows inside the real session, each with its own D-Bus session so they don't clash with the real KWin's bus names:
 
-  ```sh
-  dbus-run-session -- kwin_wayland --socket zee-test --width 1920 --height 1080 &
-  WAYLAND_DISPLAY=zee-test cargo run -p shell
-  ```
-
-  Later, niri runs nested the same way (its winit backend opens as a window inside a Wayland session).
+  `script/nested kwin [--outputs N] [--size WxH]` / `script/nested niri [--config FILE]` (niri's winit backend opens as a window in the session).
 - **Screenshots (solved in Phase 0):** inside a nested session, run the capture tool as a child of that session, so it talks to the nested compositor's D-Bus/socket:
   - KWin: `spectacle -b -n -f -o out.png` captures every nested output in one image. KWin authorizes Spectacle for its screenshot API.
   - niri: `niri msg action screenshot-screen`, with `screenshot-path` set in a throwaway `-c` config.
 - **Input (solved in Phase 0):** `zee-dev-input` (`crates/dev-input`) clicks, moves and presses keys from scripts. KWin: `org_kde_kwin_fake_input` (pointer + keys). niri: `zwlr_virtual_pointer_v1` (pointer only). With screenshots, this makes popup and menu behavior testable without a person at the mouse.
+- **UI tests (Phase 1):** `script/ui-test [kwin|niri|all] [scenario…]` runs each `tests/ui/<name>.sh` against a fresh zee in a nested session: KWin with 2 outputs at 1280×720, scale 1.25; niri with 1 output at scale 1. Scenarios click and type through `zee-dev-input` and **assert on zee's log** (`expect`/`reject` per `step`). zee logs stable lines for this: `panel ready: display=… x= y= w= h=` and `menu opened/closed: display=…`. The run fails on a missed expectation, a panic, a Wayland protocol error, or zee exiting. Screenshots land in `target/ui-test/<compositor>/<scenario>/` for a person (or agent) to look at; they're at physical size, 1.25× on KWin. The API is in `script/ui-test-driver`'s header. Run it before committing UI changes.
 - **Headless runs (agent/CI):** `kwin_wayland --virtual` needs no display at all. Not needed so far, since the nested windows work; revisit for CI.
 - The Xvfb `:99` fallback isn't needed.
 - **Component gallery:** a plain GPUI window (no layer-shell) showing shell components, for fast iteration on styling. It runs on the real session.

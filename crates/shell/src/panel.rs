@@ -135,7 +135,10 @@ impl Panel {
             let result = open.await;
             this.update(cx, |this, cx| {
                 this.menu = match result {
-                    Ok(handle) => MenuState::Open(handle.into()),
+                    Ok(handle) => {
+                        log::info!("menu opened: display={}", u64::from(this.display_id));
+                        MenuState::Open(handle.into())
+                    }
                     Err(err) => {
                         log::error!("failed to open menu popup: {err:#}");
                         MenuState::Closed
@@ -272,6 +275,7 @@ impl MenuPopup {
         cx.on_release(move |_, cx| {
             panel
                 .update(cx, |panel, cx| {
+                    log::info!("menu closed: display={}", u64::from(panel.display_id));
                     panel.menu = MenuState::Closed;
                     cx.notify();
                 })

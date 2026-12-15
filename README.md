@@ -11,6 +11,7 @@ A Wayland desktop shell built with [GPUI](https://github.com/zed-industries/gpui
 ```sh
 cargo build
 script/nested kwin --outputs 2    # or: script/nested niri
+script/ui-test                    # scripted UI tests on nested KWin and niri
 ```
 
 `script/nested` runs zee in a nested compositor with its own D-Bus session. Scripted input and screenshots: plan 0000 §3.7. System packages for building and running: [`SYS_DEPS.md`](SYS_DEPS.md).

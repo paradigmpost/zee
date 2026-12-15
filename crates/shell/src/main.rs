@@ -60,7 +60,17 @@ impl Panels {
                         .find(|display| display.id() == id)
                         .map(|display| display.bounds())
                 });
-                log::info!("opened panel on display {id:?}, bounds {bounds:?}");
+                // Stable format: script/ui-test parses it.
+                if let Some(b) = bounds {
+                    log::info!(
+                        "panel ready: display={} x={} y={} w={} h={}",
+                        u64::from(id),
+                        f32::from(b.origin.x),
+                        f32::from(b.origin.y),
+                        f32::from(b.size.width),
+                        f32::from(b.size.height),
+                    );
+                }
                 // The display may have gone away while the window was opening.
                 if let Some(slot) = panels.0.borrow_mut().get_mut(&id) {
                     *slot = Some(handle);

@@ -5,7 +5,7 @@
 # See plans/0000-gpui-shell.md §3.7.
 #
 #   script/nested kwin [--outputs N] [--size WxH] [-- cmd...]
-#   script/nested niri [-- cmd...]
+#   script/nested niri [--config FILE] [-- cmd...]
 #
 # Without a command, runs the debug build of zee (build it first).
 set -euo pipefail
@@ -14,10 +14,12 @@ cd "$(dirname "$0")/.."
 compositor="${1:-kwin}"; shift || true
 outputs=1
 size=1600x900
+config=
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --outputs) outputs="$2"; shift 2 ;;
         --size) size="$2"; shift 2 ;;
+        --config) config="$2"; shift 2 ;;
         --) shift; break ;;
         *) echo "unknown option: $1" >&2; exit 2 ;;
     esac
@@ -43,7 +45,7 @@ case "$compositor" in
         ;;
     niri)
         # Nested niri uses the winit backend; its config's outputs don't apply.
-        exec dbus-run-session -- niri -- sh -c "$cmd"
+        exec dbus-run-session -- niri ${config:+--config "$config"} -- sh -c "$cmd"
         ;;
     *)
         echo "unknown compositor: $compositor (kwin|niri)" >&2; exit 2 ;;
