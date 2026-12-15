@@ -26,7 +26,7 @@ Checked on this machine, in a zee session:
   - Zen draws in its title bar because of Firefox's default (`browser.tabs.inTitlebar`). With it off, KWin draws Zen's bar instead.
 - **Zed draws its own title bar**, as expected.
 - KWin reports `noBorder: false` for windows that draw their own title bar as well as for those it decorates. It even lets a script set the flag on them, with no visible effect. What tells them apart is the frame: a KWin title bar makes `frameGeometry` taller than `clientGeometry`, which scripts can read. From outside, `getWindowInfo`'s `height` is the frame height. KWin also draws a title bar on windows that use no decoration protocol at all; only an app that says "client-side" draws its own.
-- Side finding: KWin lists zee's own surfaces among its normal windows (two entries with `resourceClass: zee`, `type: 0`, no caption). zee's window list leaves them out already, but other tools (KRunner's window search, task switchers) may not. Worth a look when this plan is picked up.
+- Side finding: KWin lists zee's own surfaces among its normal windows (two entries with `resourceClass: zee`, `type: 0`, no caption). zee's window list leaves them out already, but other tools (KRunner's window search, task switchers) may not. Now `0006`: they're zee's background and panel surfaces, and only KWin's window search shows them.
 
 ## Who draws what
 
