@@ -30,7 +30,7 @@ From the systemd user units a Plasma 6 login starts (`/usr/lib/systemd/user/plas
 
 | Piece (unit) | Today ("Plasma (zee)") | niri | KWin without Plasma |
 |---|---|---|---|
-| Session start, logout, session restore (`ksmserver`, `plasma-restoresession`, startplasma) | Plasma | Ours (systemd user target, logind for logout/shutdown); no session restore | Same as niri, starting KWin instead |
+| Session start, logout, session restore (`ksmserver`, `plasma-restoresession`, startplasma) | Plasma; zee's power menu logs out through ksmserver (`0001` §5) | Ours (systemd user target); logout and shutdown already fall back to niri/logind when ksmserver isn't there (`power.rs`, 2026-12-15); no session restore | Same as niri, starting KWin instead |
 | Shell (`plasmashell`) | **zee** | zee | zee |
 | Login splash (`ksplash`) | Plasma; zee ends it (`splash.rs`) | none | none |
 | Compositor, global shortcuts | KWin (kglobalaccel is inside it) | niri (its own key bindings) | KWin |

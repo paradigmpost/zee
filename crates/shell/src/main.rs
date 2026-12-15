@@ -13,6 +13,7 @@ mod launcher;
 mod notifications;
 mod panel;
 mod popover;
+mod power;
 mod splash;
 mod switcher;
 mod text_input;
@@ -79,6 +80,7 @@ fn main() {
             text_input::init(cx);
             launcher::init(cx);
             notifications::init(cx);
+            power::init(cx);
 
             let panels = Panels::default();
             let backgrounds = background::Backgrounds::default();

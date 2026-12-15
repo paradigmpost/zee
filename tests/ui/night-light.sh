@@ -14,6 +14,12 @@ if [[ $COMPOSITOR == niri ]]; then
     exit $failed
 fi
 
+# Night Light's default mode follows sunset and sunrise, so in daylight it
+# targets the day temperature (6500K): pin it to "always on" (as System
+# Settings writes it), so the target is the night one at any hour.
+kwriteconfig6 --file "$XDG_CONFIG_HOME/kwinrc" --group NightColor --key Mode Constant
+qdbus6 org.kde.KWin /KWin org.kde.KWin.reconfigure >/dev/null
+
 expect 'night light: available=true on=false'
 
 step on-from-first-output

@@ -64,14 +64,19 @@ Left for later (with `0500` settings):
 - Per-output wallpapers (Plasma keeps one per containment/screen; we use the first), slideshows, fill modes other than cover, `images_dark` variants for dark mode.
 - On niri, Plasma's config may not exist: `$ZEE_WALLPAPER` or the color until settings land.
 
-## 5. Power menu
+## 5. Power menu — done (2026-12-15)
 
-Lock, log out, suspend, reboot, power off. KWin session: through ksmserver/logind (`org.kde.Shutdown`, `org.freedesktop.login1`); niri: logind plus `niri msg action quit`. Probably a tray item or a panel button with a popover.
+`crates/shell/src/power.rs`, in the gear menu (`tray/quick_settings.rs`) below Night Light: Lock Screen, Suspend, Log Out…, Restart…, Shut Down…. Also `zee msg lock|suspend|log-out|restart|shut-down` for key bindings (no confirmation: bindings are deliberate).
+- **Routes**, chosen from what's running, so it works on every login (`0005`): with ksmserver (`org.kde.Shutdown`, "Plasma (zee)") log out/restart/shut down go through it, so apps are asked to close and the session is saved; without it, logging out quits niri (`niri msg action quit`) or ends the logind session, and restart/shut down go to logind. Lock (`Session.Lock`) and suspend always go to logind; kscreenlocker locks on logind's signal.
+- **Asking first:** the three that end the session rebuild the menu in place into "Restart now?" with the action selected (Enter again confirms) and Cancel below.
+- **Safety:** `script/nested` sets `ZEE_POWER_DRY_RUN`, which only logs `power: would <action> via <route>`. Nested sessions share the real system bus: without it a click would act on this machine.
+- **Test:** `tests/ui/power.sh`: every command and its route on both compositors; the menu's confirm, cancel and confirm again on KWin (keyboard).
+- **Not yet:** a real session's Lock and Suspend (check by hand after install); on niri, Lock needs zee's own lock screen (`0005`), so logind's signal locks nothing yet.
 
 ## 6. Settings and polish
 
 - Settings for theme and density, plus what `0500-settings.md` collects.
 - Typography: IBM Plex Sans looks poor at large sizes (user feedback, 2026-12-15); try other weights or sizes, or a different large-text face, without changing the system fonts used elsewhere.
 - Check with a real niri (TTY): gamma Night Light, keyboard navigation in panel popovers, holding Alt in the switcher (0000 Phase 3).
-- `tests/ui/night-light.sh` on KWin depends on the time of day: it expects `target=4500K`, but in the daytime nested KWin reports 6500K (failed 2026-12-15 at 14:28, before and after that day's changes; passed the night before). Pin the nested KWin's Night Light to a constant mode, or accept either target.
+- ~~`tests/ui/night-light.sh` on KWin depends on the time of day.~~ Fixed 2026-12-15: the test sets the nested kwinrc's `NightColor` `Mode=Constant` ("always on"), so the target is the night temperature at any hour.
 - Window-list check mark on niri: while a popover is open niri reports no focused window, so no row is marked (the button already falls back to the most recently focused window).

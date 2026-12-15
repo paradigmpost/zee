@@ -44,6 +44,9 @@ export XDG_CONFIG_HOME="$nested_home/config"
 export XDG_DATA_HOME="$nested_home/data"
 export XDG_STATE_HOME="$nested_home/state"
 export XDG_CACHE_HOME="$nested_home/cache"
+# The nested session shares the real system bus: zee's power actions (suspend,
+# shut down, ...) would act on this machine. Only log them.
+export ZEE_POWER_DRY_RUN=1
 trap 'rm -rf "$nested_home"' EXIT
 
 # Quote the command for the compositor's own "run this" argument.
