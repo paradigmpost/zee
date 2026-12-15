@@ -4,6 +4,7 @@
 //! output, rendered with Zed's `ui` components and the built-in theme, with a
 //! grabbed xdg_popup menu anchored under a panel button.
 
+mod compositor;
 mod icons;
 mod panel;
 mod popover;
@@ -27,6 +28,7 @@ fn main() {
             theme::set_theme_settings_provider(Box::new(ShellThemeSettings::new()), cx);
             menu::init();
             bind_menu_keys(cx);
+            compositor::Compositor::init(cx);
             tray::Tray::init(cx);
 
             let panels = Panels::default();

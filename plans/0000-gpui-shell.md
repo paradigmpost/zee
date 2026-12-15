@@ -284,6 +284,13 @@ Also confirmed: Zed's `[patch.crates-io]` entries for `calloop`, `async-process`
 - Per-output top bar: workspace indicator, focused window title, clock, tray, quick settings.
 - The tray area is a list of **pluggable items**: built-in applets and third-party SNI icons share one interface (icon, badge, click/scroll handlers, popover). Phase 1 can ship it with few or no items, but not as a hard-coded bar. See `0100-system-tray.md` §4.
 - `KwinBackend` for windows and workspaces. Define the `CompositorBackend` trait, including optional capabilities, from what the panel actually needs.
+  - **Done (2026-12-15):**
+    - `zee_core` holds the model (`Window`, `Workspace`, `Snapshot`) and the `CompositorBackend` trait.
+    - Backends report whole objects as upserts and removals, once per dispatch burst, and accept `Request`s (`FocusWindow`, `ActivateWorkspace`).
+    - `zee_backend_kwin` uses `org_kde_plasma_window_management` v16–18 and `org_kde_plasma_virtual_desktop_management` on its own connection and thread. Binding them from an ordinary client works (§3.3's open question).
+    - The panel shows the workspaces (click to switch) and the focused window's title. `tests/ui/workspaces.sh` covers this, using `zee-dev-window` test windows.
+    - Optional capabilities are left until the first one is needed (Night Light).
+    - `focused_window` and `workspaces_on(output)` are already shaped for niri's per-output workspaces. The panel still passes `None` until GPUI exposes output connector names.
 - `SystemServices` with `zbus` (§3.5), starting with whatever quick settings needs first.
 - Session integration: start the shell in a Plasma session in place of `plasmashell`. Decide between a KWin-only session and one that keeps other Plasma services. For each piece, record whether Plasma or we provide it: SNI watcher (kded), PowerDevil, polkit agent, portal backend, Klipper (must not run alongside our clipboard history).
 

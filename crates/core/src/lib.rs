@@ -1,3 +1,188 @@
-//! Compositor-agnostic shell data model and the CompositorBackend trait.
+//! Compositor-agnostic shell data model and the [`CompositorBackend`] trait.
 //!
-//! Empty during Phase 0; see plans/0000-gpui-shell.md.
+//! A backend (KWin, niri, …) runs on its own thread and reports what the
+//! compositor tells it as [`Event`]s: whole objects, added or changed
+//! ("upserts"), and removals. The shell folds them into a [`Snapshot`] and
+//! sends [`Request`]s back. Nothing here knows about GPUI or Wayland.
+//! See plans/0000-gpui-shell.md §3.3 and §4 (the niri-portability guardrail).
+
+use std::{collections::BTreeMap, fmt, sync::Arc};
+
+/// A window, as identified by the backend. Opaque and never reused within a session.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct WindowId(pub u64);
+
+/// A workspace (KWin: virtual desktop), as identified by the backend.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct WorkspaceId(pub Arc<str>);
+
+impl fmt::Display for WorkspaceId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Window {
+    pub id: WindowId,
+    pub title: String,
+    pub app_id: String,
+    /// The workspaces it's on. Ignored when `on_all_workspaces`.
+    pub workspaces: Vec<WorkspaceId>,
+    pub on_all_workspaces: bool,
+    /// Has keyboard focus (KWin: "active").
+    pub focused: bool,
+    pub minimized: bool,
+    /// Asked not to be listed in taskbars (panels, docks, …).
+    pub skip_taskbar: bool,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Workspace {
+    pub id: WorkspaceId,
+    pub name: String,
+    /// Order among the workspaces of its output (or of all outputs), from 0.
+    pub position: u32,
+    pub active: bool,
+    /// The output (connector name) it belongs to; `None` when workspaces span
+    /// all outputs (KWin's virtual desktops).
+    pub output: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Event {
+    WindowChanged(Window),
+    WindowRemoved(WindowId),
+    WorkspaceChanged(Workspace),
+    WorkspaceRemoved(WorkspaceId),
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Request {
+    FocusWindow(WindowId),
+    ActivateWorkspace(WorkspaceId),
+}
+
+/// The compositor-specific half of the shell. Implementations are cheap
+/// handles to a backend thread; requests return once sent, and their effect
+/// arrives later as events.
+pub trait CompositorBackend: Send + Sync {
+    fn name(&self) -> &'static str;
+    fn request(&self, request: Request) -> anyhow::Result<()>;
+}
+
+/// A connected backend and its event stream.
+pub struct Connection {
+    pub backend: Box<dyn CompositorBackend>,
+    pub events: async_channel::Receiver<Event>,
+}
+
+/// What the compositor has told us so far.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Snapshot {
+    pub windows: BTreeMap<WindowId, Window>,
+    pub workspaces: BTreeMap<WorkspaceId, Workspace>,
+}
+
+impl Snapshot {
+    pub fn apply(&mut self, event: Event) {
+        match event {
+            Event::WindowChanged(window) => {
+                self.windows.insert(window.id, window);
+            }
+            Event::WindowRemoved(id) => {
+                self.windows.remove(&id);
+            }
+            Event::WorkspaceChanged(workspace) => {
+                self.workspaces.insert(workspace.id.clone(), workspace);
+            }
+            Event::WorkspaceRemoved(id) => {
+                self.workspaces.remove(&id);
+            }
+        }
+    }
+
+    pub fn focused_window(&self) -> Option<&Window> {
+        self.windows.values().find(|window| window.focused)
+    }
+
+    /// The workspaces to show on `output`, in order: those that belong to it,
+    /// plus those that span all outputs.
+    pub fn workspaces_on(&self, output: Option<&str>) -> Vec<&Workspace> {
+        let mut workspaces: Vec<_> = self
+            .workspaces
+            .values()
+            .filter(|workspace| workspace.output.is_none() || workspace.output.as_deref() == output)
+            .collect();
+        workspaces.sort_by_key(|workspace| (workspace.position, workspace.id.clone()));
+        workspaces
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn workspace(id: &str, position: u32, active: bool, output: Option<&str>) -> Workspace {
+        Workspace {
+            id: WorkspaceId(id.into()),
+            name: id.to_uppercase(),
+            position,
+            active,
+            output: output.map(Into::into),
+        }
+    }
+
+    fn window(id: u64, title: &str, focused: bool) -> Window {
+        Window {
+            id: WindowId(id),
+            title: title.into(),
+            app_id: String::new(),
+            workspaces: Vec::new(),
+            on_all_workspaces: false,
+            focused,
+            minimized: false,
+            skip_taskbar: false,
+        }
+    }
+
+    #[test]
+    fn upserts_replace_and_removals_remove() {
+        let mut snapshot = Snapshot::default();
+        snapshot.apply(Event::WindowChanged(window(1, "a", false)));
+        snapshot.apply(Event::WindowChanged(window(1, "b", true)));
+        assert_eq!(snapshot.windows.len(), 1);
+        assert_eq!(
+            snapshot.focused_window().map(|w| w.title.as_str()),
+            Some("b")
+        );
+        snapshot.apply(Event::WindowRemoved(WindowId(1)));
+        assert!(snapshot.windows.is_empty());
+        assert_eq!(snapshot.focused_window(), None);
+    }
+
+    #[test]
+    fn workspaces_on_an_output_are_ordered_and_include_global_ones() {
+        let mut snapshot = Snapshot::default();
+        for ws in [
+            workspace("c", 2, false, None),
+            workspace("a", 0, true, None),
+            workspace("x", 0, false, Some("DP-2")),
+            workspace("b", 1, false, Some("DP-1")),
+        ] {
+            snapshot.apply(Event::WorkspaceChanged(ws));
+        }
+        fn ids(snapshot: &Snapshot, output: Option<&str>) -> Vec<String> {
+            snapshot
+                .workspaces_on(output)
+                .iter()
+                .map(|ws| ws.id.to_string())
+                .collect()
+        }
+        assert_eq!(ids(&snapshot, Some("DP-1")), ["a", "b", "c"]);
+        assert_eq!(ids(&snapshot, Some("DP-2")), ["a", "x", "c"]);
+        assert_eq!(ids(&snapshot, None), ["a", "c"]);
+        snapshot.apply(Event::WorkspaceRemoved(WorkspaceId("a".into())));
+        assert_eq!(ids(&snapshot, Some("DP-1")), ["b", "c"]);
+    }
+}

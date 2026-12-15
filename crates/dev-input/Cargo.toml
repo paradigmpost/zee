@@ -1,6 +1,6 @@
 [package]
 name = "zee-dev-input"
-description = "Dev tool: synthetic pointer/keyboard input for nested KWin test sessions (org_kde_kwin_fake_input)."
+description = "Dev tools for nested test sessions: synthetic input (zee-dev-input) and a test window (zee-dev-window)."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -10,8 +10,17 @@ publish.workspace = true
 [lints]
 workspace = true
 
+[[bin]]
+name = "zee-dev-input"
+path = "src/main.rs"
+
+[[bin]]
+name = "zee-dev-window"
+path = "src/window.rs"
+
 [dependencies]
 anyhow.workspace = true
 wayland-client.workspace = true
+wayland-protocols.workspace = true
 wayland-protocols-plasma.workspace = true
 wayland-protocols-wlr.workspace = true

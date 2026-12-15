@@ -23,13 +23,17 @@ ui = { git = "https://github.com/paradigmpost/zed", branch = "zee-trunk" }
 menu = { git = "https://github.com/paradigmpost/zed", branch = "zee-trunk" }
 
 anyhow = "1"
+async-channel = "2"
 log = "0.4"
 lucide-static-svg = "1"
 env_logger = "0.11"
 chrono = "0.4"
 wayland-client = "0.31"
+wayland-protocols = { version = "0.32", features = ["client"] }
 wayland-protocols-plasma = { version = "0.3", features = ["client"] }
 wayland-protocols-wlr = { version = "0.3", features = ["client"] }
+zee_core = { path = "crates/core" }
+zee_backend_kwin = { path = "crates/backend-kwin" }
 
 # Mirrors the subset of Zed's [patch.crates-io] that our dependency tree needs.
 # Patches in a git dependency's workspace don't apply to us, so these must be

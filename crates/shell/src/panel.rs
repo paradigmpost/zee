@@ -10,7 +10,10 @@ use gpui::{
 };
 use ui::prelude::*;
 
+use zee_core::Request;
+
 use crate::{
+    compositor::Compositor,
     popover,
     tray::{Tray, TrayItemHandle},
 };
@@ -42,6 +45,7 @@ pub struct Panel {
     next_generation: u64,
     _item_subscriptions: Vec<Subscription>,
     _tray_subscription: Subscription,
+    _compositor_subscription: Subscription,
 }
 
 impl Panel {
@@ -85,6 +89,8 @@ impl Panel {
                     this.observe_items(cx);
                     cx.notify();
                 });
+                let compositor_subscription =
+                    cx.observe(&Compositor::global(cx), |_, _, cx| cx.notify());
                 let mut this = Self {
                     display_id,
                     anchors: Rc::default(),
@@ -92,6 +98,7 @@ impl Panel {
                     next_generation: 0,
                     _item_subscriptions: Vec::new(),
                     _tray_subscription: tray_subscription,
+                    _compositor_subscription: compositor_subscription,
                 };
                 this.observe_items(cx);
                 this
@@ -259,6 +266,52 @@ impl Panel {
     }
 }
 
+impl Panel {
+    /// One square button per workspace, in order; the active one highlighted.
+    /// Layout (tests/ui/workspaces.sh relies on it): 24 px squares, 2 px apart,
+    /// starting at the panel's left padding.
+    fn render_workspaces(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let colors = cx.theme().colors();
+        // KWin's virtual desktops span all outputs. Per-output workspaces
+        // (niri) will need this panel's connector name here.
+        let workspaces: Vec<_> = Compositor::global(cx)
+            .read(cx)
+            .snapshot()
+            .workspaces_on(None)
+            .into_iter()
+            .cloned()
+            .collect();
+        h_flex()
+            .gap(px(2.))
+            .children(workspaces.into_iter().map(|ws| {
+                let id = ws.id.clone();
+                div()
+                    .id(SharedString::from(format!("workspace-{}", ws.id)))
+                    .size(px(24.))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .rounded_sm()
+                    .when(ws.active, |this| this.bg(colors.element_selected))
+                    .hover(|this| this.bg(colors.element_hover))
+                    .on_mouse_down(MouseButton::Left, move |_, _, cx| {
+                        Compositor::global(cx)
+                            .read(cx)
+                            .request(Request::ActivateWorkspace(id.clone()));
+                    })
+                    .child(
+                        Label::new((ws.position + 1).to_string())
+                            .size(LabelSize::Small)
+                            .color(if ws.active {
+                                Color::Accent
+                            } else {
+                                Color::Muted
+                            }),
+                    )
+            }))
+    }
+}
+
 impl Render for Panel {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let colors = cx.theme().colors();
@@ -266,6 +319,12 @@ impl Render for Panel {
             .format("%a %b %-d  %H:%M:%S")
             .to_string();
         let items = Tray::global(cx).read(cx).items().to_vec();
+        let focused_title = Compositor::global(cx)
+            .read(cx)
+            .snapshot()
+            .focused_window()
+            .map(|window| window.title.clone())
+            .filter(|title| !title.is_empty());
 
         h_flex()
             .id("panel")
@@ -286,17 +345,17 @@ impl Render for Panel {
             .text_color(colors.text)
             .child(
                 h_flex()
-                    .gap_2()
-                    .child(
-                        Label::new("zee")
-                            .size(LabelSize::Small)
-                            .color(Color::Accent),
-                    )
-                    .child(
-                        Label::new(format!("display {}", u64::from(self.display_id)))
-                            .size(LabelSize::Small)
-                            .color(Color::Muted),
-                    ),
+                    .gap_3()
+                    .min_w_0()
+                    .child(self.render_workspaces(cx))
+                    .children(focused_title.map(|title| {
+                        div().max_w(px(480.)).overflow_hidden().child(
+                            Label::new(title)
+                                .size(LabelSize::Small)
+                                .color(Color::Muted)
+                                .truncate(),
+                        )
+                    })),
             )
             .child(
                 h_flex()

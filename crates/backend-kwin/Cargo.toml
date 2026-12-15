@@ -11,3 +11,9 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+anyhow.workspace = true
+async-channel.workspace = true
+log.workspace = true
+wayland-client.workspace = true
+wayland-protocols-plasma.workspace = true
+zee_core.workspace = true

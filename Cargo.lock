@@ -6678,6 +6678,8 @@ dependencies = [
  "menu",
  "theme",
  "ui",
+ "zee_backend_kwin",
+ "zee_core",
 ]
 
 [[package]]
@@ -6686,6 +6688,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "wayland-client",
+ "wayland-protocols",
  "wayland-protocols-plasma",
  "wayland-protocols-wlr",
 ]
@@ -6693,6 +6696,14 @@ dependencies = [
 [[package]]
 name = "zee_backend_kwin"
 version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "async-channel",
+ "log",
+ "wayland-client",
+ "wayland-protocols-plasma",
+ "zee_core",
+]
 
 [[package]]
 name = "zee_backend_niri"
@@ -6701,6 +6712,10 @@ version = "0.1.0"
 [[package]]
 name = "zee_core"
 version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "async-channel",
+]
 
 [[package]]
 name = "zee_services"

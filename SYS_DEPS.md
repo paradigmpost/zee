@@ -35,4 +35,5 @@ Icons are compiled in (`lucide-static-svg`); there are no runtime asset files.
 | `kwin`, `niri` | Nested compositors for `script/nested`. |
 | `dbus` | `dbus-run-session` gives each nested session its own bus. |
 | `spectacle` | Screenshots inside nested KWin (plan 0000 §3.7). |
+| `qt6-tools` | `qdbus6`: UI tests drive KWin over D-Bus (e.g. creating virtual desktops). |
 | `cargo-about` 0.8.2 (`cargo install`) | `script/generate-licenses`. |
