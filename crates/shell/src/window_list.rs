@@ -150,7 +150,7 @@ fn build_menu(menu: ContextMenu, max_height: Pixels, entries: Vec<Entry>) -> Con
     entries.into_iter().fold(menu, |menu, entry| {
         let (id, title) = (entry.id, entry.title.clone());
         menu.custom_entry(
-            move |_, _| render_entry(&entry),
+            move |_, cx| render_entry(&entry, cx),
             move |_, cx| {
                 // Stable format: tests/ui/window-list.sh matches on it.
                 log::info!("window list: chose title={:?}", title.as_ref());
@@ -162,7 +162,8 @@ fn build_menu(menu: ContextMenu, max_height: Pixels, entries: Vec<Entry>) -> Con
     })
 }
 
-fn render_entry(entry: &Entry) -> AnyElement {
+fn render_entry(entry: &Entry, cx: &mut App) -> AnyElement {
+    let icon = crate::app_icons::AppIcons::for_app_id(&entry.app_id, cx);
     let notes: Vec<&str> = entry
         .elsewhere
         .as_deref()
@@ -190,6 +191,7 @@ fn render_entry(entry: &Entry) -> AnyElement {
                             )
                         }),
                 )
+                .child(crate::app_icons::app_icon(icon, px(16.)))
                 .child(
                     div().max_w(px(MAX_TITLE_WIDTH)).overflow_hidden().child(
                         Label::new(entry.title.clone())

@@ -9,8 +9,17 @@ entry() { # file name exec [extra lines]
     printf '[Desktop Entry]\nType=Application\nName=%s\nGenericName=Test Window\nKeywords=zeetest;\nExec=%s\n%s' \
         "$2" "$3" "${4:-}" >"$apps/$1"
 }
-entry zee-test/one.desktop "0 Launcher Test" "$BIN/zee-dev-window --title Launched --app-id $tag %U"
-entry zee-test/two.desktop "0 Launcher Test Two" "$BIN/zee-dev-window --title \"Launched Two\" --app-id $tag"
+# Icons by absolute path (allowed by the spec), so the test doesn't depend on
+# the installed icon themes: a plain SVG and a gzipped one (.svgz, as Breeze ships).
+icons="$XDG_DATA_HOME/zee-test-icons"
+mkdir -p "$icons"
+icon_svg() { # fill
+    printf '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><rect x="1" y="1" width="14" height="14" rx="3" fill="%s"/></svg>' "$1"
+}
+icon_svg '#e5a50a' >"$icons/one.svg"
+icon_svg '#3584e4' | gzip -c >"$icons/two.svgz"
+entry zee-test/one.desktop "0 Launcher Test" "$BIN/zee-dev-window --title Launched --app-id $tag %U" "Icon=$icons/one.svg"
+entry zee-test/two.desktop "0 Launcher Test Two" "$BIN/zee-dev-window --title \"Launched Two\" --app-id $tag" "Icon=$icons/two.svgz"
 entry zee-test-hidden.desktop "0 Launcher Hidden" "$BIN/zee-dev-window" "NoDisplay=true"
 trap 'pkill -f -- "--app-id $tag"; for pid in "${windows[@]}"; do kill "$pid" 2>/dev/null; done' EXIT
 
@@ -30,7 +39,7 @@ first_row_y() { echo $(( PY + 36 + 1 + 4 + 14 )); }
 step open
 zee_msg launcher
 expect 'launcher opened: display=[0-9]+ x=[0-9]+ y=[0-9]+ w=[0-9]+'
-expect 'launcher entries: count=[1-9]'
+expect 'launcher entries: count=[1-9][0-9]* with_icons=[1-9]'
 expect 'launcher matches: query="" count=[0-9]+ top=\[zee-test-one.desktop,zee-test-two.desktop'
 reject 'zee-test-hidden'
 shot 1-open

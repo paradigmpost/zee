@@ -23,6 +23,7 @@ gpui.workspace = true
 gpui_platform.workspace = true
 log.workspace = true
 lucide-static-svg.workspace = true
+freedesktop-icons.workspace = true
 nucleo-matcher.workspace = true
 unicode-segmentation.workspace = true
 zee_backend_kwin.workspace = true

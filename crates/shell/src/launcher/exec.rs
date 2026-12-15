@@ -169,6 +169,8 @@ mod tests {
             comment: None,
             keywords: Vec::new(),
             icon: Some("app-icon".into()),
+            icon_path: None,
+            startup_wm_class: None,
             exec: exec.into(),
             path: None,
             terminal: false,

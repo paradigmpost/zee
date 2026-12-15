@@ -114,7 +114,7 @@ Legend: 🟢 portable (shared D-Bus or shared protocol) · 🟡 needs a per-comp
    - dismiss on outside click and Esc. Layer-shell has no pointer grab, so the usual trick is a full-output transparent catcher surface or an `xdg_popup` grab;
    - `OnDemand` keyboard focus.
    **Prove this in Phase 0/1.** The quick-settings menu in Phase 1 needs it anyway.
-4. **Icons beyond Zed's UI set.** Tray and app icons need a **freedesktop icon-theme lookup** (`IconName` + theme + size + scale, SVG and PNG) and **raw ARGB pixmap → GPUI image**. This is separate from the Zed `IconName` question in 0000 §3.1, but the Phase 0 icon decision should leave room for it.
+4. **Icons beyond Zed's UI set.** Tray and app icons need a **freedesktop icon-theme lookup** (`IconName` + theme + size + scale, SVG and PNG) and **raw ARGB pixmap → GPUI image**. This is separate from the Zed `IconName` question in 0000 §3.1, but the Phase 0 icon decision should leave room for it. **The theme lookup exists** (`crates/shell/src/app_icons.rs`, used by the launcher, window list and Alt-Tab); raw pixmaps are still to do.
 5. **Shared OSD + service state.** The volume and brightness OSDs (0000 Phase 4) read the same service entities as the tray popovers. Don't build the OSDs with private state.
 6. **Config.** Ordering and visibility of tray items (shown / hidden-in-overflow / disabled), per item, like Plasma's "Entries" settings.
 

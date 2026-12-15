@@ -3,6 +3,7 @@
 //!   zee                 run the shell
 //!   zee msg <command>   run a command in the running shell (commands.rs)
 
+mod app_icons;
 mod commands;
 mod compositor;
 mod icons;

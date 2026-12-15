@@ -231,6 +231,8 @@ mod tests {
             comment: None,
             keywords: keywords.iter().map(|k| k.to_string()).collect(),
             icon: None,
+            icon_path: None,
+            startup_wm_class: None,
             exec: exec.into(),
             path: None,
             terminal: false,

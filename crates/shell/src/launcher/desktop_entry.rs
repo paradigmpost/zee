@@ -24,6 +24,11 @@ pub struct DesktopEntry {
     pub comment: Option<String>,
     pub keywords: Vec<String>,
     pub icon: Option<String>,
+    /// The file `icon` resolves to in the icon theme; filled in after the scan
+    /// (`app_icons::resolve`), since lookups are slow.
+    pub icon_path: Option<PathBuf>,
+    /// `StartupWMClass`: the app id (X11 class) its windows report.
+    pub startup_wm_class: Option<String>,
     /// The `Exec` value with string escapes resolved; quoting and field codes
     /// are handled by [`super::exec`].
     pub exec: String,
@@ -267,6 +272,10 @@ pub fn parse(
         comment: group.localized("Comment", &environment.locale),
         keywords: group.localized_list("Keywords", &environment.locale),
         icon: group.string("Icon").filter(|icon| !icon.is_empty()),
+        icon_path: None,
+        startup_wm_class: group
+            .string("StartupWMClass")
+            .filter(|class| !class.is_empty()),
         exec,
         path: group
             .string("Path")

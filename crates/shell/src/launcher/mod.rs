@@ -12,7 +12,7 @@
 //! `launcher matches: query="…" top=[id,…]`,
 //! `launched: id=<desktop file id> exec=<argv>`, `launch failed: id=… error=…`.
 
-mod desktop_entry;
+pub mod desktop_entry;
 mod exec;
 mod rank;
 
@@ -162,15 +162,25 @@ fn rescan(cx: &mut App) {
     cx.spawn(async move |cx| {
         let entries = cx
             .background_spawn(async {
-                desktop_entry::scan(
+                let mut entries = desktop_entry::scan(
                     &desktop_entry::data_dirs(),
                     &desktop_entry::Environment::from_env(),
-                )
+                );
+                crate::app_icons::resolve(&mut entries);
+                entries
             })
             .await;
-        log::info!("launcher entries: count={}", entries.len());
+        log::info!(
+            "launcher entries: count={} with_icons={}",
+            entries.len(),
+            entries
+                .iter()
+                .filter(|entry| entry.icon_path.is_some())
+                .count()
+        );
         let entries = Arc::new(entries);
         cx.update(|cx| {
+            crate::app_icons::AppIcons::update(&entries, cx);
             let launcher = cx.global_mut::<Launcher>();
             launcher.entries = entries.clone();
             if let WindowState::Open(handle) = &launcher.window {
@@ -342,12 +352,7 @@ impl LauncherView {
             .inset(true)
             .spacing(ListItemSpacing::Sparse)
             .toggle_state(index == self.selected)
-            .start_slot(
-                // Placeholder until freedesktop icon themes (plans/0100 §"Icons").
-                Icon::new(IconName::Box)
-                    .color(Color::Muted)
-                    .size(IconSize::Small),
-            )
+            .start_slot(crate::app_icons::app_icon(entry.icon_path.clone(), px(20.)))
             .on_click(cx.listener(move |this, _, window, cx| this.launch(index, window, cx)))
             .child(
                 h_flex()

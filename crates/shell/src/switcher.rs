@@ -292,6 +292,7 @@ impl Switcher {
         // Like an inset `ListItem`, but without its hover highlight: a
         // pointer resting under the overlay would look like a second selection.
         let selected = ix == self.selected;
+        let icon = crate::app_icons::AppIcons::for_app_id(&window.app_id, cx);
         div().px_1().child(
             h_flex()
                 .id(ix)
@@ -303,6 +304,7 @@ impl Switcher {
                 .w_full()
                 .min_w_0()
                 .gap_2()
+                .child(crate::app_icons::app_icon(icon, px(16.)))
                 .child(
                     div().flex_1().min_w_0().overflow_hidden().child(
                         Label::new(title)
