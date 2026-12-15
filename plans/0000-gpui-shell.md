@@ -15,7 +15,7 @@ A Wayland desktop shell (panel, launcher, notifications, lock screen, OSDs) buil
 ## 2. Non-goals (for now)
 
 - Writing or forking a compositor.
-- Forking Zed or GPUI, or copying code out of them. Use pinned git dependencies; carry GPUI patches only where upstream lacks something (session-lock), and try to upstream them.
+- Forking Zed or GPUI, or copying code out of them. Use pinned git dependencies; carry GPUI patches only where upstream lacks something (session-lock, for niri), and try to upstream them.
 - Overview, Exposé, or anything that moves, scales or animates *real* windows.
 - Matching Plasma feature-for-feature (widgets/plasmoids, activities, KRunner plugins).
 - Using GPUI Kit's styled layer (`gpui-component`). It has a shadcn look, not a Zed look.
@@ -88,6 +88,7 @@ Names are provisional; split further only when a crate gets unwieldy.
   - `theme::ThemeSettingsProvider`: UI font, buffer font, font sizes, `UiDensity`. Register it with `theme::set_theme_settings_provider`.
   - Theme: `theme` ships a built-in **"Zed Default"** theme in code (`fallback_themes.rs`), so components render without any JSON. Loading One Dark/Light or another theme JSON is optional. Theme JSONs have their own licenses (Zed's `assets/themes/LICENSES`).
   - **Icons:** `ui::Icon` renders `svg().path("icons/<name>.svg")` through the app's GPUI `AssetSource`. The SVG files are **not** in any crate: they live in Zed's `assets/icons`. We must supply them. Options: (a) ship our own icon set (Zed's icons are mostly Lucide-style, so Lucide (ISC) is a close match) mapped to `IconName` paths; (b) embed Zed's `assets/icons` from a pinned checkout at build time (data, not code, but check its license). Decide in Phase 0.
+    - **Phase 0 finding:** the only license in Zed's `assets/icons/LICENSES` is Lucide's **ISC** (permissive, GPL-compatible, notice required). Most icons are Lucide-derived, but some are Zed's own or third-party marks (Zed logo, `ai_*` provider logos), so vendor only the ones we use and check each one. Zed's UI fonts are **OFL**: IBM Plex Sans (`.ZedSans` → "IBM Plex Sans") and Lilex. **Recommendation:** vendor the icons we actually use (no brand logos) and the two font families into `assets/`, with their license files, embedded at build time. The spike loads them from `ZEE_ASSETS_DIR` for now. ⚠ Awaiting your call.
 - Components read tokens as `cx.theme().colors().<token>` (about 143 tokens). Spacing comes from `DynamicSpacing::BaseXX`, and layering from `ElevationIndex`. Build new shell components on the same tokens so they match.
 - **License: `ui`, `theme` and friends are GPL-3.0-or-later.** Linking them makes the shell GPL. **Decided: our code is GPL-3.0-or-later** (see §3.4).
 - **Write one theme-export step early:** Zed theme JSON → a flat token file. Later, QML (a KWin overview effect) or niri config (border/focus-ring colors) can consume it, so non-GPUI parts can match.
@@ -103,7 +104,7 @@ Every shell surface is a **wlr-layer-shell** surface, which GPUI supports upstre
 | Notifications | overlay | Also the org.freedesktop.Notifications D-Bus server |
 | OSD (volume, brightness) | overlay | |
 | Panel popovers (quick settings, tray menus, calendar) | overlay, on-demand keyboard | Anchored under a panel icon on the correct output. See §3.6 |
-| Lock screen | — | Needs `ext-session-lock-v1`. **GPUI doesn't support it yet: patch GPUI.** |
+| Lock screen | — | **KWin:** a QML `kscreenlocker` greeter themed from the token export (not GPUI; see Phase 3). **niri:** GPUI on `ext-session-lock-v1`, which GPUI doesn't support yet: patch GPUI. |
 | Wallpaper (optional) | background | |
 
 ### 3.3 Compositor data (backend trait)
@@ -128,9 +129,32 @@ Use protocols both compositors share when possible; use a compositor-specific AP
 | Idle | ext-idle-notify-v1 | — | — |
 | Window thumbnails | (deferred, see §6) | KDE screencast + PipeWire | — |
 
-**⚠ Verify before relying on it:** exactly which of the shared protocols KWin and niri each implement *today*. KWin also restricts some privileged protocols to clients that declare them (via the desktop file). Confirm how that works for a third-party shell. Record the results in this file.
+**Verified 2026-12-14 (Phase 0).** Globals advertised to an ordinary, unsandboxed client (`wl-paste`) on KWin 6.8.3 (the live session) and niri 26.04 (nested, winit backend):
 
-Window and workspace data can use a **second Wayland connection** (`smithay-client-toolkit` / `wayland-client`), separate from GPUI's. Only the lock screen needs changes inside GPUI.
+| Protocol | KWin 6.8.3 | niri 26.04 | Consequence |
+|---|---|---|---|
+| `zwlr_layer_shell_v1` | ✅ v5 | ✅ v5 | Surfaces are portable, as planned |
+| `ext_foreign_toplevel_list_v1` | ❌ | ✅ | No shared window list. KWin: `org_kde_plasma_window_management` (✅ v21) |
+| `zwlr_foreign_toplevel_manager_v1` | ❌ | ✅ v3 | (same) |
+| `ext_workspace_manager_v1` | ❌ | ✅ | No shared workspaces. KWin: `org_kde_plasma_virtual_desktop_management` (✅ v4) |
+| `ext_session_lock_manager_v1` | ❌ | ✅ | No GPUI lock screen on KWin: QML greeter instead (Phase 3) |
+| `ext_idle_notifier_v1` | ✅ v2 | ✅ v2 | Shared |
+| `zwp_idle_inhibit_manager_v1` | ✅ | ✅ | Shared (layer-surface behavior still to test; 0100 §2.8) |
+| `ext_data_control_manager_v1` | ✅ | ✅ | **Clipboard history is portable** (0100 §2.2) |
+| `zwlr_data_control_manager_v1` | ❌ | ✅ v2 | Use the `ext_` one |
+| `zwlr_gamma_control_manager_v1` | ❌ | ❌ when nested | ⚠ Check niri on a TTY session; the winit backend likely lacks gamma. KWin: Night Light D-Bus |
+| `zwlr_output_manager_v1` | ❌ | ✅ v4 | KWin: `kde_output_management_v2` / `kde_output_device_registry_v2` |
+| `zwlr_screencopy_manager_v1` | ❌ | ✅ v3 | KWin: `zkde_screencast_unstable_v1` (✅, advertised) |
+| `xdg_activation_v1` | ✅ | ✅ | Shared (focus-stealing tokens for launched apps) |
+| `wp_fractional_scale_manager_v1` | ✅ | ✅ | Shared |
+
+So in practice the window list and workspaces go through `org_kde_plasma_*` in `KwinBackend` and `ext-*` (or niri IPC) in `NiriBackend`. The trait design in this section is unchanged.
+
+KWin's restricted-interface question: KWin 6.8 advertises privileged globals (`org_kde_plasma_window_management`, `org_kde_kwin_fake_input`, `zkde_screencast_unstable_v1`) to an unsandboxed client without any desktop-file declaration. The restriction seems to apply only to sandboxed clients (`wp_security_context_manager_v1`). ⚠ Still confirm that **binding** them works from zee, not just that they're advertised.
+
+Also of note on KWin: `kde_external_brightness_v1` (external-monitor brightness through KWin, relevant to 0100 §2.4), `kde_lockscreen_overlay_v1` (show a surface above the lock screen), `kde_screen_edge_manager_v1`, and `org_kde_kwin_dpms_manager`.
+
+Window and workspace data can use a **second Wayland connection** (`smithay-client-toolkit` / `wayland-client`), separate from GPUI's. Only the niri lock screen needs changes inside GPUI.
 
 **Optional capabilities** are part of the trait design from the start, not bolted on later. The first known users come from the tray plan: Night Light (KWin D-Bus vs. `wlr-gamma-control` on niri), "open display settings", and applying app color schemes. See `0100-system-tray.md`.
 
@@ -176,7 +200,12 @@ Your real session is KWin Wayland (`wayland-1`) with XWayland on `:0`. The GPU c
   ```
 
   Later, niri runs nested the same way (its winit backend opens as a window inside a Wayland session).
-- **Headless runs (agent/CI):** `kwin_wayland --virtual` needs no display at all. The open question is screenshots: KWin's screenshot D-Bus API is restricted to authorized clients, and `grim` needs `wlr-screencopy`, which KWin doesn't implement. Solve this in Phase 0. Fallback to try: nested `kwin_wayland --x11-display :99` inside Xvfb, then capture `:99` with `import`. That renders entirely in software and may not cooperate with GPU-rendered GPUI clients, so treat it as an experiment.
+- **Screenshots (solved in Phase 0):** inside a nested session, run the capture tool as a child of that session, so it talks to the nested compositor's D-Bus/socket:
+  - KWin: `spectacle -b -n -f -o out.png` captures every nested output in one image. KWin authorizes Spectacle for its screenshot API.
+  - niri: `niri msg action screenshot-screen`, with `screenshot-path` set in a throwaway `-c` config.
+- **Input (solved in Phase 0):** `zee-dev-input` (`crates/dev-input`) clicks, moves and presses keys from scripts. KWin: `org_kde_kwin_fake_input` (pointer + keys). niri: `zwlr_virtual_pointer_v1` (pointer only). With screenshots, this makes popup and menu behavior testable without a person at the mouse.
+- **Headless runs (agent/CI):** `kwin_wayland --virtual` needs no display at all. Not needed so far, since the nested windows work; revisit for CI.
+- The Xvfb `:99` fallback isn't needed.
 - **Component gallery:** a plain GPUI window (no layer-shell) showing shell components, for fast iteration on styling. It runs on the real session.
 
 ## 4. niri-portability guardrail ⚠ (rule for the agent)
@@ -206,7 +235,7 @@ Background on niri: scrolling-tiling. Windows sit in columns on a horizontal str
 
 ### Green list: fine on both
 
-Panels and bars, launcher, notifications, OSDs, system tray (StatusNotifierItem over D-Bus), media controls (MPRIS), network / Bluetooth / audio / power menus (NetworkManager, BlueZ, PipeWire/PulseAudio, UPower over D-Bus), clock and calendar popover, lock screen (once GPUI supports session-lock), wallpaper, window list *as text/icons*, workspace indicator, theming.
+Panels and bars, launcher, notifications, OSDs, system tray (StatusNotifierItem over D-Bus), media controls (MPRIS), network / Bluetooth / audio / power menus (NetworkManager, BlueZ, PipeWire/PulseAudio, UPower over D-Bus), clock and calendar popover, lock screen (per-compositor implementation, see Phase 3), wallpaper, window list *as text/icons*, workspace indicator, theming.
 
 ### Gray: OK as an optional capability
 
@@ -225,6 +254,29 @@ A KWin-only nicety is allowed if it's behind a capability flag, degrades cleanly
 - Run the same binary under niri (nested or on a spare session) as an early portability check.
 - Fill in the "⚠ Verify" protocol table in §3.3, including the data-control and idle-inhibit questions from `0100-system-tray.md`.
 
+**Phase 0 results (2026-12-15).** Everything ran on KWin 6.8.3 (nested, 2 outputs at scale 1.25) and niri 26.04 (nested, scale 1). The same binary was used for both, with no code differences.
+
+| Check | KWin | niri |
+|---|---|---|
+| Full build of `gpui` + `ui` + `theme` at v1.32.0 | ✅ ~3 min cold, ~1–2 s incremental (Arch Rust 1.100.0) | — |
+| Layer-shell panel, Zed theme, IBM Plex Sans, Zed icons | ✅ | ✅ |
+| One panel per output, on the right output | ✅ | ✅ (one output) |
+| Zed `ContextMenu` in a native `xdg_popup` anchored under the panel button | ✅ | ✅ |
+| Keyboard navigation in the popup (grab gives focus) | ✅ | not tested (no key injection on niri yet) |
+| Esc closes | ✅ | not tested |
+| Outside click closes (compositor `popup_done`) | ✅ | ✅ |
+| Entry click runs its handler and closes | ✅ | ✅ |
+| Press on our own panel closes; menu button toggles | ✅ (handled by us) | ✅ |
+| Protocol table (§3.3) | ✅ filled in | ✅ filled in |
+
+**GPUI v1.32 issues found** (candidates for upstream fixes, or for our first GPUI patch after the v1.33 switch):
+1. **Display bounds are wrong under fractional scaling.** GPUI divides the output mode by the integer `wl_output.scale` (1.25 is advertised as 2), so a 1280-wide logical output is reported as 800. It never reads `zxdg_output_v1.logical_size`. This affects your real desktop (DP-7 at 1.25). Workaround: `crates/shell/src/outputs.rs` queries xdg-output on a second connection and matches outputs by name.
+2. **Layer surfaces can't use width/height 0** ("stretch between anchors"): GPUI sets the `wp_viewport` destination to the initial size, and 0 is a protocol error. Workaround: pass the output's logical width and follow display changes.
+3. **Popups have a fixed size** (from `window_bounds`), and the transparent area beyond the menu still takes clicks. Phase 1: measure the content and resize the popup (GPUI repositions popups on resize).
+4. Harmless log noise when a popup closes: `scheduling follow-up frame … window not found`.
+
+Also confirmed: Zed's `[patch.crates-io]` entries for `calloop`, `async-task`, `async-process` and `khronos-egl` are in our dependency tree, so we mirror them (README, "Dependency patches").
+
 **Phase 1: Panel (KWin)**
 - Per-output top bar: workspace indicator, focused window title, clock, tray, quick settings.
 - The tray area is a list of **pluggable items**: built-in applets and third-party SNI icons share one interface (icon, badge, click/scroll handlers, popover). Phase 1 can ship it with few or no items, but not as a hard-coded bar. See `0100-system-tray.md` §4.
@@ -238,7 +290,10 @@ A KWin-only nicety is allowed if it's behind a capability flag, degrades cleanly
 - Entry points the compositor can call (a CLI or D-Bus `toggle-launcher`) — **don't grab global keys** (§4).
 
 **Phase 3: Lock screen + OSD + polish**
-- Patch GPUI for `ext-session-lock-v1` (try to get it merged upstream).
+- **Lock screen, per compositor** (decided 2026-12-14, after the Phase 0 finding that KWin 6.8 doesn't offer `ext-session-lock-v1`):
+  - **KWin:** a **QML lock screen** for KWin's own locker (`kscreenlocker`), shipped as the lock-screen part of a Plasma look-and-feel package (`contents/lockscreen/LockScreen.qml`). It's themed from the §3.1 token export, the same way as the §6 overview. KWin keeps doing the locking, authentication (PAM) and multi-monitor coverage; we only supply the visuals. This needs the theme-export step, so build it before this.
+  - **niri:** GPUI on `ext-session-lock-v1`. Patch GPUI for it, after the v1.33 switch to the separate GPUI repo (§3.1), and try to get it merged upstream. Authentication via PAM is on us here.
+  - Keep the two looking alike: same layout, same tokens. Like the overview, the lock screen is a per-compositor plug-in point.
 - Volume / brightness OSDs, power menu, settings for theme and density.
 
 **Phase 4: niri backend**
@@ -260,7 +315,7 @@ Design the shell so "overview" is a **per-compositor plug-in point** from the st
 ## 7. Open questions
 
 - How much of Plasma to keep in the session (kded, PowerDevil, polkit agent, portal backend).
-- Contribute layer-shell fixes and session-lock to upstream GPUI vs. carry patches.
+- Contribute layer-shell fixes and session-lock (needed for niri only) to upstream GPUI vs. carry patches.
 - Accessibility: GPUI's AccessKit status on Linux, and whether niri's and KWin's screen-reader support covers layer-shell surfaces.
 
 Resolved 2026-12-14:

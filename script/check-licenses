@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Every crate declares the workspace license and carries a LICENSE-GPL symlink
+# to the root copy. Modeled on Zed's script/check-licenses.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+fail() { echo "Error: $*" >&2; exit 1; }
+
+[[ -f LICENSE-GPL ]] || fail "LICENSE-GPL missing at the repo root"
+
+while IFS= read -r -d '' cargo_toml; do
+    dir=$(dirname "$cargo_toml")
+    [[ "$dir" == "." ]] && continue
+
+    grep -Eiq '(agpl|affero)' "$cargo_toml" && fail "$cargo_toml references an AGPL license"
+    grep -Eq '^[[:space:]]*license-file[[:space:]]*=' "$cargo_toml" && fail "$cargo_toml uses license-file"
+    grep -Eq '^license\.workspace[[:space:]]*=[[:space:]]*true' "$cargo_toml" \
+        || fail "$cargo_toml must use license.workspace = true"
+
+    link="$dir/LICENSE-GPL"
+    [[ -L "$link" ]] || fail "$link must be a symlink to the root LICENSE-GPL"
+    depth=$(tr '/' '\n' <<<"$dir" | wc -l)
+    expected=$(printf '../%.0s' $(seq "$depth"))LICENSE-GPL
+    [[ "$(readlink "$link")" == "$expected" ]] || fail "$link points to '$(readlink "$link")', expected '$expected'"
+    [[ -e "$link" ]] || fail "$link is a broken symlink"
+done < <(git ls-files -z --cached --others --exclude-standard -- '*/Cargo.toml')
+
+echo "check-licenses succeeded"

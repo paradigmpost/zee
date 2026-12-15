@@ -1,0 +1,4 @@
+[net]
+# Cargo's built-in git (libgit2) fetches the large Zed repository very slowly;
+# the system git is several times faster.
+git-fetch-with-cli = true

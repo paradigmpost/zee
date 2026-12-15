@@ -1,0 +1,29 @@
+[package]
+name = "zee"
+description = "A Zed-styled Wayland desktop shell built on GPUI."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "zee"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+chrono.workspace = true
+env_logger.workspace = true
+gpui.workspace = true
+gpui_platform.workspace = true
+log.workspace = true
+menu.workspace = true
+theme.workspace = true
+ui.workspace = true
+uuid.workspace = true
+wayland-client.workspace = true
+wayland-protocols.workspace = true

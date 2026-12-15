@@ -1,0 +1,6 @@
+# Matches the Zed tag we pin (plans/0000-gpui-shell.md §3.1).
+# Documentation only on systems without rustup (e.g. Arch's `rust` package).
+[toolchain]
+channel = "1.100.0"
+profile = "minimal"
+components = ["rustfmt", "clippy"]

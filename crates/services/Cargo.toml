@@ -1,0 +1,13 @@
+[package]
+name = "zee_services"
+description = "SystemServices: D-Bus clients and servers (notifications, tray, audio, power, ...)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]

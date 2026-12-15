@@ -46,10 +46,20 @@ Legend: 🟢 portable (shared D-Bus or shared protocol) · 🟡 needs a per-comp
 ### 2.4 Brightness & color
 - **Screen brightness 🟢.** Internal panel: write through logind `org.freedesktop.login1.Session.SetBrightness` (no root needed), and read `/sys/class/backlight`. External monitors: DDC/CI (`ddcutil` / `libddcutil`), which is slow, so debounce it. Keyboard backlight: UPower `KbdBacklight`.
   - On KDE, PowerDevil also manages brightness (`org.kde.ScreenBrightness`). If PowerDevil stays in the session, either use its D-Bus API inside the KWin backend or make sure we don't fight it.
+  - KWin 6.8 also advertises `kde_external_brightness_v1` (seen in Phase 0). It lets a client report external-monitor brightness to KWin, which applies it as part of its color pipeline (PowerDevil drives DDC/CI through it). ⚠ Read the protocol before choosing between it and direct DDC/CI on KWin. It's KWin-only, so it lives in `KwinBackend` behind the brightness capability.
 - **Night light 🟡 (needs flagging per 0000 §4).**
-  - KWin: built-in Night Light, controlled through the `org.kde.KWin.NightLight` D-Bus interface. KWin does **not** implement `wlr-gamma-control`, so external tools can't do it.
-  - niri: no built-in night light, but it supports `wlr-gamma-control-unstable-v1`. We would run (or embed the logic of) `wlsunset`/`gammastep`.
-  - So this is a `NightLight` **optional capability** on the compositor backend, with a different implementation on each side. Same UI on both: on/off, temperature, schedule.
+  - **Gamma control, as checked in Phase 0** (2026-12-14, globals advertised to an ordinary client; see 0000 §3.3):
+
+    | | `zwlr_gamma_control_manager_v1` | Built-in night light |
+    |---|---|---|
+    | KWin 6.8.3 (live session) | ❌ not advertised | ✅ Night Light, `org.kde.KWin.NightLight` D-Bus |
+    | niri 26.04 (nested, winit backend) | ❌ not advertised | ❌ |
+    | niri on a TTY (DRM backend) | ⚠ untested; expected ✅ | ❌ |
+
+  - KWin: use Night Light over D-Bus. Gamma tools (`wlsunset`, `gammastep`) can't work on KWin, and we must not try. KWin's color management (`wp_color_manager_v1`, ICC profiles, HDR) also owns the output pipeline, which is another reason to leave color to KWin.
+  - niri: no built-in night light. The plan is `wlr-gamma-control` driven by us (or by `wlsunset`/`gammastep`). ⚠ The nested run didn't advertise gamma control, which is expected: a winit window can't set the host's gamma ramps. **Before building this, check a real niri session on a TTY.** If niri doesn't offer it there either, night light on niri isn't possible from the shell, and the capability is simply absent.
+  - So this is a `NightLight` **optional capability** on the compositor backend, with a different implementation on each side, or none. Same UI wherever it exists: on/off, temperature, schedule. Hide the toggle when the capability is missing.
+  - Testing: nested compositors can't exercise either path (no gamma, and the nested KWin's Night Light only affects its own window). Night Light needs a real session.
 - **Theme switcher 🟢 (mostly).**
   - The shell's own theme: switch the Zed theme (light/dark pair).
   - Apps: set the `org.freedesktop.appearance color-scheme` setting that the portal serves. How we set it depends on which portal backend runs: on KDE it reads `kdeglobals` (`plasma-apply-colorscheme`), and on GTK/GNOME portals it reads the gsettings `color-scheme`. This ties into 0000's open question on which Plasma pieces we keep.

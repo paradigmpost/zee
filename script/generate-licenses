@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Generates third-party license notices with cargo-about. Fails on any
+# dependency whose license isn't in script/licenses/zee-licenses.toml.
+# Modeled on Zed's script/generate-licenses.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+CARGO_ABOUT_VERSION="0.8.2"
+OUTPUT_FILE="${1:-$(pwd)/target/licenses.md}"
+mkdir -p "$(dirname "$OUTPUT_FILE")"
+
+if ! cargo about --version 2>/dev/null | grep -q "cargo-about $CARGO_ABOUT_VERSION"; then
+    echo "cargo-about $CARGO_ABOUT_VERSION is required: cargo install --locked cargo-about@$CARGO_ABOUT_VERSION" >&2
+    exit 1
+fi
+
+{
+    echo -e "# ###### ICON LICENSES ######\n"
+    if [[ -f assets/icons/LICENSES ]]; then cat assets/icons/LICENSES; else echo "(no bundled icons)"; fi
+    echo -e "\n# ###### CODE LICENSES ######\n"
+    cargo about generate --fail -c script/licenses/zee-licenses.toml script/licenses/template.md.hbs
+} >"$OUTPUT_FILE"
+
+sed -i 's/&quot;/"/g; s/&#x27;/'\''/g; s/&#x3D;/=/g; s/&#x60;/`/g; s/&lt;/</g; s/&gt;/>/g' "$OUTPUT_FILE"
+echo "generate-licenses completed. See $OUTPUT_FILE"
