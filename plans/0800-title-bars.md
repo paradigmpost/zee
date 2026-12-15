@@ -8,20 +8,33 @@ Status: **open, not started.** Written 2026-12-15, after the first days in a rea
 
 A zee session shows three kinds of title bar side by side (screenshot):
 
-1. **Top: drawn by the app**, GNOME-style (GTK/libadwaita client-side decorations, e.g. Ghostty's default): round buttons.
-2. **Middle: drawn by KWin** (server-side) with the KDE decoration theme, Breeze by default: chevron minimize/maximize, ×.
-3. **Bottom right: Zed's own**, which puts its toolbar in the title bar: –, □, ×, next to its toolbar buttons.
+1. **Top: Zen**, drawn by the app (Firefox-style client-side decorations, with its tabs in the title bar). Its buttons follow the GTK settings, which here are GNOME's defaults (see "Findings").
+2. **Bottom left: Ghostty**, drawn by KWin (server-side) with the KDE decoration theme, Breeze by default: chevron minimize/maximize, ×.
+3. **Bottom right: Zed**, drawn by the app: its toolbar sits in the title bar, then –, □, ×.
 
 The shell is Zed-styled, so (2) should look like (3), and (1) should match as far as its toolkit allows. Maximized windows shouldn't show a title bar at all: the panel already shows the focused window's title.
+
+## Findings (2026-12-15)
+
+Checked on this machine, in a zee session:
+
+- **Ghostty (1.4) uses KWin's title bar.** Its default `window-decoration = auto` picks server-side decorations on KDE. The session tells apps it's KDE (`DesktopNames=KDE` in `zee-plasma.desktop`, so `XDG_CURRENT_DESKTOP=KDE`). Its `gtk-titlebar` setting only matters with client-side decorations.
+- **Zen does follow the system's GTK settings. The settings are GNOME's defaults:**
+  - The GTK theme is `Adwaita`, and the button layout is `appmenu:minimize,close` (`gsettings`, `org.gnome.desktop.interface` / `org.gnome.desktop.wm.preferences`). That's why its bar has a menu, minimize and close, and no maximize, as in the screenshot.
+  - `~/.config/gtk-3.0/settings.ini` is empty. Plasma normally keeps the GTK settings in step with its own (theme, buttons, fonts, cursor) through `kde-gtk-config` and the `breeze-gtk` theme; neither is installed here.
+  - Zen draws in its title bar because of Firefox's default (`browser.tabs.inTitlebar`). With it off, KWin draws Zen's bar instead.
+- **Zed draws its own title bar**, as expected.
+- KWin's `getWindowInfo` reports `noBorder: false` for client-side and server-side windows alike, so it can't tell them apart. To check a window, look at its title bar's buttons, or at `WAYLAND_DEBUG` output for `xdg_toplevel_decoration` / `org_kde_kwin_server_decoration`.
+- Side finding: KWin lists zee's own surfaces among its normal windows (two entries with `resourceClass: zee`, `type: 0`, no caption). zee's window list leaves them out already, but other tools (KRunner's window search, task switchers) may not. Worth a look when this plan is picked up.
 
 ## Who draws what
 
 | Windows | Drawn by | What zee can do |
 |---|---|---|
-| Qt/KDE apps, XWayland apps, and anything that asks for server-side decorations | KWin, through a decoration plugin (KDecoration3) | Restyle them all; hide them when maximized |
-| GTK3/GTK4/libadwaita apps | The app (GTK4 never uses server-side decorations) | Only through the GTK theme or app settings; can't hide them |
-| Zed, other GPUI apps, browsers with their own tab strip | The app | Nothing, and nothing needed: Zed is the target style |
-| Apps with a setting (Ghostty `window-decoration = server`, Firefox/Zen "title bar" option) | Either | A per-app note in the docs, not code |
+| Qt/KDE apps, XWayland apps, and apps that ask for server-side decorations (Ghostty by default on KDE) | KWin, through a decoration plugin (KDecoration3) | Restyle them all; hide them when maximized |
+| GTK3/GTK4/libadwaita apps that draw their own | The app, following the GTK theme and button layout | Only through GTK's settings (shared with every session) or app settings; can't hide them |
+| Firefox-based browsers (Zen) | The app, with the tab strip in the title bar; buttons follow GTK's settings | Same as GTK; or turn off tabs in the title bar (`browser.tabs.inTitlebar = 0`) to get KWin's bar |
+| Zed, other GPUI apps | The app | Nothing, and nothing needed: Zed is the target style |
 
 On niri, the compositor draws no title bars at all (`prefer-no-csd`, plus its own focus ring), so only the client-side rows apply there. This is a KWin-only feature: a gray-list item under `0000` §4.
 
@@ -45,8 +58,9 @@ Start with 2 (Aurorae) to settle the look, and move to 1 if it falls short.
 
 ## GTK apps
 
+- First, the settings. Today they're GNOME's defaults, because nothing in Plasma writes them. Either install `kde-gtk-config` (and `breeze-gtk`), which gives GTK apps Plasma's look and button layout in every session, or have zee set them. Setting them means `gsettings` and `settings.ini`, which are shared with every session, so it's the same save-and-restore question as the decoration. The button layout alone (e.g. `:minimize,maximize,close`) would already make Zen's bar match the others.
 - A GTK stylesheet (`~/.config/gtk-4.0/gtk.css`, `gtk-3.0/gtk.css`) can restyle libadwaita's header bar and buttons. That file is shared with every session too, so it's a user choice to install, not something a zee session applies by itself.
-- Per-app settings that switch to server-side decorations (Ghostty's `window-decoration = server`, and others) give KWin's styled bar, and with it the hide-when-maximized behavior. List the known ones in the docs.
+- Per-app settings that switch to server-side decorations (Ghostty already does on KDE; Zen and Firefox: turn off tabs in the title bar) give KWin's styled bar, and with it the hide-when-maximized behavior. List the known ones in the docs.
 
 ## Done when
 
