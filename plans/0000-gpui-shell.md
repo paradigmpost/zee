@@ -298,7 +298,7 @@ Also confirmed: Zed's `[patch.crates-io]` entries for `calloop`, `async-process`
     - `focused_window` and `workspaces_on(output)` are already shaped for niri's per-output workspaces. The panel still passes `None` until GPUI exposes output connector names.
 - `SystemServices` with `zbus` (§3.5), starting with whatever quick settings needs first.
   - zbus 5 (the version GPUI already pulls in), first used for KWin's Night Light (in the KWin backend, since it's compositor-specific). Night Light is a **required** backend feature, with a gamma-ramp implementation for niri; see `0100-system-tray.md`.
-- Session integration: start the shell in a Plasma session in place of `plasmashell`. **Built 2026-12-15; not yet tried on a real login** (see "First login" below).
+- Session integration: start the shell in a Plasma session in place of `plasmashell`. **Done 2026-12-15**: "Plasma (zee)" works on a real login (see "First login" below). Several monitors are still to be checked (`0700`).
   - **Decided: keep Plasma's services, replace only the shell.** Plasma 6 starts each piece as a systemd user unit (`plasma-core.target`, `plasma-workspace.target`), so an opt-in session swaps `plasma-plasmashell.service` for `zee.service` and keeps everything else. The normal "Plasma (Wayland)" login is unchanged.
   - **How** (`session/`, installed by `script/install-session`; `--uninstall` removes it):
     - The login screen gets "Plasma (zee)" (`/usr/share/wayland-sessions/zee-plasma.desktop`, the one root step; the installer prints it). It runs `zee-session`, which sets `ZEE_SESSION=$XDG_SESSION_ID` and runs `startplasma-wayland` as usual.
@@ -325,7 +325,7 @@ Also confirmed: Zed's `[patch.crates-io]` entries for `calloop`, `async-process`
     | Notifications server | plasmashell | **zee** (`notifications.rs`; no history or Do Not Disturb yet, `0300`) |
     | Volume keys and OSD (plasma-pa) | plasmashell | **none until `0001`** |
     | Clipboard history (Klipper) | plasmashell | none (so no clash with ours later, `0100`) |
-  - **First login (to do by hand):** `script/install-session`, run the printed `sudo` command, log out, pick "Plasma (zee)". Check: zee's panels, Meta+Space, Alt+Tab, Meta+Tab still giving KWin's switcher, `journalctl --user -u zee -b`. Log out, log into normal Plasma and check plasmashell and Alt+Tab are back. If anything goes wrong, from a TTY or the normal session: `~/.local/bin/zee-session-shortcuts restore` then `script/install-session --uninstall`.
+  - **First login (done 2026-12-15, one monitor):** panel, wallpaper, launcher (Meta+Space), app scopes, Alt+Tab, notifications, window list, Night Light and a VT switch all worked, after the three fixes listed above. Left over: after a popover closes, zee logs `ERROR gpui::window] scheduling follow-up frame for window …: window not found`, which looks harmless (a frame callback that runs after the popup window is gone). How to install and how to undo it: `script/install-session`, run the printed `sudo` command, log out, pick "Plasma (zee)". Check: zee's panels, Meta+Space, Alt+Tab, Meta+Tab still giving KWin's switcher, `journalctl --user -u zee -b`. Log out, log into normal Plasma and check plasmashell and Alt+Tab are back. If anything goes wrong, from a TTY or the normal session: `~/.local/bin/zee-session-shortcuts restore` then `script/install-session --uninstall`.
 
 **Order (decided 2026-12-15):** Phase 2, then the niri backend (Phase 3) so niri doesn't fall behind, then Phase 1's session integration, then Phase 4 (`0001`).
 
