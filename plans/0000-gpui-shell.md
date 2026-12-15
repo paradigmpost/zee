@@ -383,7 +383,7 @@ Moved to [`0800-overview-animations.md`](0800-overview-animations.md).
 - Accessibility: GPUI's AccessKit status on Linux, and whether niri's and KWin's screen-reader support covers layer-shell surfaces. Moved to `0004`.
 
 Resolved:
-- How much of Plasma to keep: all of it except plasmashell (2026-12-15, Phase 1 session integration).
+- How much of Plasma to keep: all of it except plasmashell (2026-12-15, Phase 1 session integration). **Reopened** the same day by `0005`: logins without Plasma, "Zee (niri)" then "Zee (KWin)"; "Plasma (zee)" stays meanwhile.
 - Name: **`zee`**. Layout: Cargo workspace (§3).
 - Pinning: superseded 2026-12-15 by thin forks tracking Zed pre-releases (§3.1).
 - License: GPL-3.0-or-later, following Zed's layout (§3.4).

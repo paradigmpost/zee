@@ -66,7 +66,7 @@ Legend: 🟢 portable (shared D-Bus or shared protocol) · 🟡 needs a per-comp
   - Testing: nested compositors can't exercise either path (no gamma, and the nested KWin's Night Light only affects its own window). Night Light needs a real session.
 - **Theme switcher 🟢 (mostly).**
   - The shell's own theme: switch the Zed theme (light/dark pair).
-  - Apps: set the `org.freedesktop.appearance color-scheme` setting that the portal serves. How we set it depends on which portal backend runs: on KDE it reads `kdeglobals` (`plasma-apply-colorscheme`), and on GTK/GNOME portals it reads the gsettings `color-scheme`. This ties into 0000's open question on which Plasma pieces we keep.
+  - Apps: set the `org.freedesktop.appearance color-scheme` setting that the portal serves. How we set it depends on which portal backend runs: on KDE it reads `kdeglobals` (`plasma-apply-colorscheme`), and on GTK/GNOME portals it reads the gsettings `color-scheme`. Which portal runs on each login: `0005`.
   - Optional: drive Qt/GTK themes and the KWin decoration theme on KWin. That's KWin-only, so it goes behind a capability.
 
 ### 2.5 Easy Effects 🟢 ⚠
@@ -78,7 +78,7 @@ Legend: 🟢 portable (shared D-Bus or shared protocol) · 🟡 needs a per-comp
 - UDisks2 over D-Bus: list removable/hot-plugged drives, mount, unmount, eject or power-off, free-space bar. Open in the file manager via `org.freedesktop.FileManager1` or `xdg-open`.
 - Popup notification on insert ("Device connected").
 - Phones (MTP) and network mounts come through KIO/Solid in Plasma and aren't covered by UDisks2. Out of scope unless you rely on them.
-- Unlocking LUKS needs a passphrase prompt. That's a polkit/udisks flow, so it also depends on which polkit agent runs (0000 open question).
+- Unlocking LUKS needs a passphrase prompt. That's a polkit/udisks flow, so it also depends on which polkit agent runs (`0005`: `polkit-kde-agent` standalone, later ours).
 
 ### 2.7 Display configuration 🟡 (trivial)
 - The core feature is a quick link that opens the display settings tool. The command depends on the backend: `kcmshell6 kcm_kscreen` on KWin; on niri, something like `wdisplays` (niri supports `wlr-output-management`) or open the niri config.
@@ -99,7 +99,7 @@ Legend: 🟢 portable (shared D-Bus or shared protocol) · 🟡 needs a per-comp
 - Modern Linux tray = **StatusNotifierItem (SNI)** over D-Bus, with menus over **`com.canonical.dbusmenu`**. libappindicator / Ayatana is just a client library for this. Discord and the Mullvad VPN app are both Electron, and Electron's Linux tray speaks SNI + dbusmenu. ⚠ Confirm each one by watching the bus (`busctl --user monitor`) while it starts.
 - We implement:
   - **StatusNotifierHost** (always), and
-  - **StatusNotifierWatcher** (`org.kde.StatusNotifierWatcher`) when no one else provides it. In Plasma, kded provides it. On niri, nothing does, so the shell must be able to.
+  - **StatusNotifierWatcher** (`org.kde.StatusNotifierWatcher`) when no one else provides it. In Plasma, kded provides it. On niri, and on `0005`'s KWin login without Plasma, nothing does, so the shell must be able to.
   - Item properties: `IconName` (+ `IconThemePath`) or `IconPixmap` (ARGB32, network byte order), `AttentionIcon*`, `OverlayIcon*`, `Status` (Passive/Active/NeedsAttention), `ToolTip`, `Title`, `ItemIsMenu`.
   - Methods: `Activate` (left click), `SecondaryActivate` (middle click), `ContextMenu` (when there's no dbusmenu), `Scroll`.
   - dbusmenu: fetch the layout, render it with Zed's `ContextMenu`, handle `LayoutUpdated` / `ItemsPropertiesUpdated`, send `Event("clicked")`, `AboutToShow`. Support check/radio items, separators, submenus, icons, disabled items.
@@ -124,7 +124,7 @@ Legend: 🟢 portable (shared D-Bus or shared protocol) · 🟡 needs a per-comp
   - **Done (2026-12-15):** `TrayItem` in `crates/shell/src/tray.rs`. Items are app-wide entities in a `Tray` global, so state is shared across outputs; each panel renders them all and opens an item's popover on its own output (`popover::open`, sized to content). The interface is an id, an icon and a popover for now. Add badges, scrolling and act-on-click when the first item needs them (notifications, volume, SNI). Tooltips need their own popup: GPUI draws them inside the 32 px panel window, which would clip them.
 - Build the popover mechanism from §3.3 for the Phase 1 quick-settings menu, so it's already there for the tray later.
 - Pick `zbus` from the first D-Bus use onward.
-- Session decision (0000 §7): note for each piece whether it comes from Plasma or from us. That covers the SNI watcher (kded), PowerDevil (brightness, idle, inhibit), polkit agent, portal backend (theme), and Klipper (must **not** run alongside our clipboard history).
+- Session decision: answered by `0005` (2026-12-15), which plans logins without Plasma. Build each piece to work with no Plasma underneath; on "Plasma (zee)" defer to Plasma's version where both can't run at once. Originally: note for each piece whether it comes from Plasma or from us. That covers the SNI watcher (kded), PowerDevil (brightness, idle, inhibit), polkit agent, portal backend (theme), and Klipper (must **not** run alongside our clipboard history).
 - ~~Night Light and display settings are the first real users of **optional backend capabilities**.~~ Night Light ended up required on every backend (above). Keep adding features as required for as long as that makes sense, and introduce optional capabilities only when a backend truly can't provide one.
 
 ## 5. Suggested ordering (when we get here)

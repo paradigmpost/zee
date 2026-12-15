@@ -29,7 +29,7 @@ Related: `0100-system-tray.md` §1 (history list, unread badge, Do Not Disturb i
 
 ## Session interplay
 
-- Only one server can own the bus name. In a Plasma session, `plasmashell` owns it, so zee takes it only when it replaces plasmashell (0000 Phase 1, session integration). Under niri, no other daemon (mako, dunst, swaync) may run alongside zee.
+- Only one server can own the bus name. In a Plasma session, `plasmashell` owns it, so zee takes it only when it replaces plasmashell (0000 Phase 1, session integration). On `0005`'s logins without Plasma zee is always the server, and replaces the notifications Plasma's own services used to send. Under niri, no other daemon (mako, dunst, swaync) may run alongside zee.
 - KDE apps that use KNotification go through the same spec, so nothing KDE-specific is needed.
 
 ## Testing
