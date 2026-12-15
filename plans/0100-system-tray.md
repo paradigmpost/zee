@@ -117,6 +117,7 @@ Legend: 🟢 portable (shared D-Bus or shared protocol) · 🟡 needs a per-comp
 ## 4. What the initial build must keep in mind
 
 - Phase 1's panel has a **tray area made of pluggable items**: built-in applets and SNI items render through the same item interface (icon + optional badge + click/scroll handlers + popover). Don't hard-code a clock-and-icons bar.
+  - **Done (2026-12-15):** `TrayItem` in `crates/shell/src/tray.rs`. Items are app-wide entities in a `Tray` global, so state is shared across outputs; each panel renders them all and opens an item's popover on its own output (`popover::open`, sized to content). The interface is an id, an icon and a popover for now. Add badges, scrolling and act-on-click when the first item needs them (notifications, volume, SNI). Tooltips need their own popup: GPUI draws them inside the 32 px panel window, which would clip them.
 - Build the popover mechanism from §3.3 for the Phase 1 quick-settings menu, so it's already there for the tray later.
 - Pick `zbus` from the first D-Bus use onward.
 - Session decision (0000 §7): note for each piece whether it comes from Plasma or from us. That covers the SNI watcher (kded), PowerDevil (brightness, idle, inhibit), polkit agent, portal backend (theme), and Klipper (must **not** run alongside our clipboard history).

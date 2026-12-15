@@ -8,6 +8,7 @@ mod icons;
 mod panel;
 mod popover;
 mod theme_settings;
+mod tray;
 
 use std::{cell::RefCell, collections::HashMap, rc::Rc};
 
@@ -26,6 +27,7 @@ fn main() {
             theme::set_theme_settings_provider(Box::new(ShellThemeSettings::new()), cx);
             menu::init();
             bind_menu_keys(cx);
+            tray::Tray::init(cx);
 
             let panels = Panels::default();
             for display in cx.displays() {

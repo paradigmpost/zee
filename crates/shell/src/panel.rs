@@ -1,27 +1,32 @@
-use std::{cell::Cell, rc::Rc, time::Duration};
+use std::{cell::RefCell, collections::HashMap, rc::Rc, time::Duration};
 
 use anyhow::Result;
 use gpui::{
-    AnyWindowHandle, App, Bounds, DismissEvent, DisplayId, Entity, Focusable, MouseButton, Pixels,
-    Size, Subscription, Task, WindowBackgroundAppearance, WindowBounds, WindowHandle, WindowKind,
-    WindowOptions, canvas,
+    AnyWindowHandle, App, Bounds, DisplayId, MouseButton, Pixels, SharedString, Size, Subscription,
+    Task, WindowBackgroundAppearance, WindowBounds, WindowHandle, WindowKind, WindowOptions,
+    canvas,
     layer_shell::{Anchor, KeyboardInteractivity, Layer, LayerShellOptions},
     point,
-    popup::{PopupAnchor, PopupConstraintAdjustment, PopupGravity, PopupOptions},
 };
-use ui::{ContextMenu, prelude::*};
+use ui::prelude::*;
 
-use crate::popover::{self, FitToContent};
+use crate::{
+    popover,
+    tray::{Tray, TrayItemHandle},
+};
 
 const PANEL_HEIGHT: f32 = 32.;
 
-/// The panel menu's lifecycle. Opening a window is asynchronous in GPUI;
-/// dropping the pending task cancels it.
-#[derive(Default)]
-enum MenuState {
-    #[default]
-    Closed,
-    /// Held only so that dropping it cancels the pending open.
+/// The panel's open popover, if any: at most one at a time.
+struct OpenPopover {
+    item: SharedString,
+    /// Tells this popover's close notification apart from a later one's.
+    generation: u64,
+    state: PopoverState,
+}
+
+enum PopoverState {
+    /// Opening a window is asynchronous in GPUI; dropping the task cancels it.
     Opening {
         _task: Task<()>,
     },
@@ -31,10 +36,12 @@ enum MenuState {
 /// A top bar on one output.
 pub struct Panel {
     display_id: DisplayId,
-    /// Bounds of the menu button, recorded during prepaint, used as the popup's anchor.
-    menu_button_bounds: Rc<Cell<Bounds<Pixels>>>,
-    menu: MenuState,
-    night_light: Rc<Cell<bool>>,
+    /// Each tray item's button bounds, recorded during prepaint: popover anchors.
+    anchors: Rc<RefCell<HashMap<SharedString, Bounds<Pixels>>>>,
+    popover: Option<OpenPopover>,
+    next_generation: u64,
+    _item_subscriptions: Vec<Subscription>,
+    _tray_subscription: Subscription,
 }
 
 impl Panel {
@@ -73,86 +80,182 @@ impl Panel {
                 })
                 .detach();
 
-                Self {
+                let tray = Tray::global(cx);
+                let tray_subscription = cx.observe(&tray, |this: &mut Self, _, cx| {
+                    this.observe_items(cx);
+                    cx.notify();
+                });
+                let mut this = Self {
                     display_id,
-                    menu_button_bounds: Rc::default(),
-                    menu: MenuState::Closed,
-                    night_light: Rc::default(),
-                }
+                    anchors: Rc::default(),
+                    popover: None,
+                    next_generation: 0,
+                    _item_subscriptions: Vec::new(),
+                    _tray_subscription: tray_subscription,
+                };
+                this.observe_items(cx);
+                this
             })
         })
     }
 
-    /// Closes the menu popup. A grabbing xdg_popup is dismissed by the compositor
-    /// on clicks in *other* clients only; clicks on our own panel land here.
-    fn close_menu(&mut self, cx: &mut Context<Self>) -> bool {
-        match std::mem::take(&mut self.menu) {
-            MenuState::Closed => return false,
+    /// Re-renders when any tray item changes (its icon, say).
+    fn observe_items(&mut self, cx: &mut Context<Self>) {
+        let panel = cx.entity().downgrade();
+        let items = Tray::global(cx).read(cx).items().to_vec();
+        self._item_subscriptions = items
+            .iter()
+            .map(|item| {
+                let panel = panel.clone();
+                item.observe(
+                    Box::new(move |cx| {
+                        panel.update(cx, |_, cx| cx.notify()).ok();
+                    }),
+                    cx,
+                )
+            })
+            .collect();
+    }
+
+    /// Closes the open popover, if any, and returns which item it belonged to.
+    /// A grabbing xdg_popup is dismissed by the compositor on clicks in *other*
+    /// clients only; clicks on our own panel land here.
+    fn close_popover(&mut self, cx: &mut Context<Self>) -> Option<SharedString> {
+        let popover = self.popover.take()?;
+        match popover.state {
             // Dropping the task cancels the pending open.
-            MenuState::Opening { .. } => {}
-            MenuState::Open(handle) => {
+            PopoverState::Opening { .. } => {}
+            PopoverState::Open(handle) => {
                 handle
                     .update(cx, |_, window, _| window.remove_window())
                     .ok();
             }
         }
         cx.notify();
-        true
+        Some(popover.item)
     }
 
-    /// Opens the menu as a native xdg_popup parented to this layer surface.
-    ///
+    /// Opens `item`'s popover as an xdg_popup parented to this layer surface.
     /// Called from mouse-down: a popup grab must reference a still-active press.
-    fn open_menu(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if !matches!(self.menu, MenuState::Closed) {
+    fn open_popover(
+        &mut self,
+        item: Rc<dyn TrayItemHandle>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let id = item.id(cx);
+        let Some(anchor) = self.anchors.borrow().get(&id).copied() else {
             return;
-        }
-        let options = WindowOptions {
-            titlebar: None,
-            window_bounds: Some(WindowBounds::Windowed(Bounds {
-                origin: point(px(0.), px(0.)),
-                // A guess; FitToContent corrects it after the first layout.
-                size: FitToContent::outer_size(Size::new(px(200.), px(120.))),
-            })),
-            window_background: WindowBackgroundAppearance::Transparent,
-            kind: WindowKind::AnchoredPopup(PopupOptions {
-                parent: window.window_handle(),
-                anchor_rect: self.menu_button_bounds.get(),
-                anchor: PopupAnchor::BottomRight,
-                gravity: PopupGravity::BottomLeft,
-                constraint_adjustment: PopupConstraintAdjustment::SLIDE_X
-                    | PopupConstraintAdjustment::FLIP_Y,
-                offset: point(px(0.), px(4.)),
-                grab: true,
-            }),
-            ..Default::default()
         };
-
+        let generation = self.next_generation;
+        self.next_generation += 1;
+        let display = self.display_id;
         let panel = cx.entity().downgrade();
-        let night_light = self.night_light.clone();
-        let display_id = self.display_id;
-        let open = cx.open_window(options, move |window, cx| {
-            cx.new(|cx| MenuPopup::new(panel, night_light, display_id, window, cx))
-        });
-        let task = cx.spawn(async move |this, cx| {
-            let result = open.await;
-            this.update(cx, |this, cx| {
-                this.menu = match result {
-                    Ok(handle) => {
-                        log::info!("menu opened: display={}", u64::from(this.display_id));
-                        MenuState::Open(handle.into())
+
+        let on_closed = {
+            let id = id.clone();
+            move |cx: &mut App| {
+                panel
+                    .update(cx, |panel, cx| {
+                        if panel
+                            .popover
+                            .as_ref()
+                            .is_some_and(|open| open.generation == generation)
+                        {
+                            panel.popover = None;
+                        }
+                        log::info!("popover closed: item={id} display={}", u64::from(display));
+                        cx.notify();
+                    })
+                    .ok();
+            }
+        };
+        let open = popover::open(
+            window.window_handle(),
+            anchor,
+            move |window, cx| item.popover(display, window, cx),
+            on_closed,
+            cx,
+        );
+
+        let task = cx.spawn({
+            let id = id.clone();
+            async move |this, cx| {
+                let result = open.await;
+                this.update(cx, |this, cx| {
+                    let Some(open) = this
+                        .popover
+                        .as_mut()
+                        .filter(|open| open.generation == generation)
+                    else {
+                        return;
+                    };
+                    match result {
+                        Ok(handle) => {
+                            log::info!("popover opened: item={id} display={}", u64::from(display));
+                            open.state = PopoverState::Open(handle.into());
+                        }
+                        Err(err) => {
+                            log::error!("failed to open popover for {id}: {err:#}");
+                            this.popover = None;
+                        }
                     }
-                    Err(err) => {
-                        log::error!("failed to open menu popup: {err:#}");
-                        MenuState::Closed
-                    }
-                };
-                cx.notify();
-            })
-            .ok();
+                    cx.notify();
+                })
+                .ok();
+            }
         });
-        self.menu = MenuState::Opening { _task: task };
+        self.popover = Some(OpenPopover {
+            item: id,
+            generation,
+            state: PopoverState::Opening { _task: task },
+        });
         cx.notify();
+    }
+
+    fn render_item(
+        &self,
+        item: &Rc<dyn TrayItemHandle>,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement + use<> {
+        let id = item.id(cx);
+        let icon = item.icon(cx);
+        let open = self.popover.as_ref().is_some_and(|open| open.item == id);
+        let anchors = self.anchors.clone();
+        let anchor_id = id.clone();
+        let item = item.clone();
+        div()
+            .relative()
+            .rounded_sm()
+            // The open item stays highlighted while the pointer is in its popover.
+            .when(open, |this| this.bg(cx.theme().colors().element_selected))
+            // Open on mouse-down so the popup grab gets a live press serial.
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(move |this, _, window, cx| {
+                    cx.stop_propagation();
+                    // An item's button toggles its popover; another item's
+                    // popover closes first.
+                    if this.close_popover(cx).as_ref() != Some(&id) {
+                        this.open_popover(item.clone(), window, cx);
+                    }
+                }),
+            )
+            .child(
+                IconButton::new(ElementId::Name(anchor_id.clone()), icon)
+                    .icon_size(IconSize::Small)
+                    .toggle_state(open),
+            )
+            .child(
+                canvas(
+                    move |bounds, _, _| {
+                        anchors.borrow_mut().insert(anchor_id.clone(), bounds);
+                    },
+                    |_, _, _, _| {},
+                )
+                .absolute()
+                .size_full(),
+            )
     }
 }
 
@@ -162,15 +265,15 @@ impl Render for Panel {
         let clock = chrono::Local::now()
             .format("%a %b %-d  %H:%M:%S")
             .to_string();
-        let bounds_cell = self.menu_button_bounds.clone();
+        let items = Tray::global(cx).read(cx).items().to_vec();
 
         h_flex()
             .id("panel")
-            // Any press on the panel closes an open menu.
+            // Any other press on the panel closes an open popover.
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, _, _, cx| {
-                    this.close_menu(cx);
+                    this.close_popover(cx);
                 }),
             )
             .size_full()
@@ -190,7 +293,7 @@ impl Render for Panel {
                             .color(Color::Accent),
                     )
                     .child(
-                        Label::new(format!("display {:?}", self.display_id))
+                        Label::new(format!("display {}", u64::from(self.display_id)))
                             .size(LabelSize::Small)
                             .color(Color::Muted),
                     ),
@@ -199,106 +302,7 @@ impl Render for Panel {
                 h_flex()
                     .gap_1()
                     .child(Label::new(clock).size(LabelSize::Small))
-                    .child(
-                        div()
-                            .relative()
-                            // Open on mouse-down so the popup grab gets a live press serial.
-                            .on_mouse_down(
-                                MouseButton::Left,
-                                cx.listener(|this, _, window, cx| {
-                                    cx.stop_propagation();
-                                    // The menu button toggles.
-                                    if !this.close_menu(cx) {
-                                        this.open_menu(window, cx);
-                                    }
-                                }),
-                            )
-                            .child(
-                                IconButton::new("panel-menu", IconName::Settings)
-                                    .icon_size(IconSize::Small)
-                                    .toggle_state(!matches!(self.menu, MenuState::Closed)),
-                            )
-                            .child(
-                                canvas(
-                                    move |bounds, _, _| bounds_cell.set(bounds),
-                                    |_, _, _, _| {},
-                                )
-                                .absolute()
-                                .size_full(),
-                            ),
-                    ),
+                    .children(items.iter().map(|item| self.render_item(item, cx))),
             )
-    }
-}
-
-/// The root view of the popup window: hosts a Zed `ContextMenu`.
-struct MenuPopup {
-    menu: Entity<ContextMenu>,
-    fit: FitToContent,
-    _subscription: Subscription,
-}
-
-impl MenuPopup {
-    fn new(
-        panel: gpui::WeakEntity<Panel>,
-        night_light: Rc<Cell<bool>>,
-        display_id: DisplayId,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> Self {
-        let max_height = popover::max_height(display_id, cx);
-        let menu = ContextMenu::build(window, cx, move |menu, _, _| {
-            let nl = night_light.clone();
-            menu.max_height(max_height)
-                .header(format!("Display {display_id:?}"))
-                .toggleable_entry(
-                    "Night Light",
-                    night_light.get(),
-                    IconPosition::Start,
-                    None,
-                    move |_, _| {
-                        nl.set(!nl.get());
-                        log::info!("night light toggled: {}", nl.get());
-                    },
-                )
-                .separator()
-                .entry("Display Configuration…", None, |_, _| {
-                    log::info!("display configuration clicked")
-                })
-                .entry("Power Profile…", None, |_, _| {
-                    log::info!("power profile clicked")
-                })
-        });
-        menu.focus_handle(cx).focus(window, cx);
-
-        // Close the popup window when the menu dismisses itself (Esc, confirm).
-        let subscription = cx.subscribe_in(&menu, window, |_, _, _: &DismissEvent, window, _| {
-            window.remove_window();
-        });
-
-        // Tell the panel when this popup goes away, however that happens
-        // (dismissed, or closed by the compositor on an outside click).
-        cx.on_release(move |_, cx| {
-            panel
-                .update(cx, |panel, cx| {
-                    log::info!("menu closed: display={}", u64::from(panel.display_id));
-                    panel.menu = MenuState::Closed;
-                    cx.notify();
-                })
-                .ok();
-        })
-        .detach();
-
-        Self {
-            menu,
-            fit: FitToContent::new(),
-            _subscription: subscription,
-        }
-    }
-}
-
-impl Render for MenuPopup {
-    fn render(&mut self, window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
-        self.fit.wrap(self.menu.clone(), window)
     }
 }

@@ -6,7 +6,7 @@ entry_x=$(( gear_x - 100 )); entry_y=120
 
 step open
 click $gear_x $gear_y
-expect "menu opened: display=${OUT_ID[0]}"
+expect "popover opened: item=quick-settings display=${OUT_ID[0]}"
 shot 1-open
 
 step keyboard-navigation
@@ -15,44 +15,44 @@ if [[ $COMPOSITOR == kwin ]]; then
     shot 2-keys
     key 28                    # enter
     expect 'power profile clicked'
-    expect 'menu closed'
+    expect 'popover closed: item=quick-settings'
 fi
 
 step escape
 if [[ $COMPOSITOR == kwin ]]; then
     click $gear_x $gear_y
     key 1                     # escape
-    expect 'menu closed'
+    expect 'popover closed: item=quick-settings'
     shot 3-escape
 fi
 
 step outside-click
 click $gear_x $gear_y
 click $(( OUT_X[0] + OUT_W[0] / 2 )) $(( OUT_H[0] / 2 ))
-expect 'menu closed'
+expect 'popover closed: item=quick-settings'
 shot 4-outside
 
 step click-just-below
 # The popup is sized to the menu: a click 20 px below its last row is outside.
 click $gear_x $gear_y
 click $entry_x $(( entry_y + 40 ))
-expect 'menu closed'
+expect 'popover closed: item=quick-settings'
 
 step gear-toggles
 click $gear_x $gear_y
 click $gear_x $gear_y
-expect 'menu opened'
-expect 'menu closed'
+expect 'popover opened: item=quick-settings'
+expect 'popover closed: item=quick-settings'
 shot 5-toggle
 
 step panel-click
 click $gear_x $gear_y
 click $(( OUT_X[0] + OUT_W[0] / 2 )) 16
-expect 'menu closed'
+expect 'popover closed: item=quick-settings'
 
 step entry-click
 click $gear_x $gear_y
 click $entry_x $entry_y
 expect 'power profile clicked'
-expect 'menu closed'
+expect 'popover closed: item=quick-settings'
 shot 6-entry

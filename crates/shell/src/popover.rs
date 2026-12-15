@@ -1,9 +1,105 @@
-//! Popover windows (xdg_popups) that size themselves to their content.
+//! Popovers: xdg_popups anchored to a panel element, sized to their content.
 
 use std::{cell::Cell, rc::Rc};
 
-use gpui::{AnyElement, App, DisplayId, Pixels, Size, Window, canvas, px, size};
+use anyhow::Result;
+use gpui::{
+    AnyElement, AnyView, AnyWindowHandle, App, Bounds, DismissEvent, DisplayId, Entity,
+    EventEmitter, FocusHandle, Focusable, Pixels, Size, Subscription, Task, Window,
+    WindowBackgroundAppearance, WindowBounds, WindowHandle, WindowKind, WindowOptions, canvas,
+    point,
+    popup::{PopupAnchor, PopupConstraintAdjustment, PopupGravity, PopupOptions},
+    px, size,
+};
 use ui::prelude::*;
+
+type SubscribeDismiss = Box<dyn FnOnce(&mut Window, &mut Context<PopoverWindow>) -> Subscription>;
+
+/// What a popover shows: a view that takes focus when the popover opens and
+/// emits [`DismissEvent`] to close it (as `ui::ContextMenu` does).
+pub struct PopoverContent {
+    view: AnyView,
+    focus: FocusHandle,
+    subscribe_dismiss: SubscribeDismiss,
+}
+
+impl PopoverContent {
+    pub fn new<V>(view: Entity<V>, cx: &App) -> Self
+    where
+        V: Render + Focusable + EventEmitter<DismissEvent>,
+    {
+        let focus = view.focus_handle(cx);
+        let dismissable = view.clone();
+        Self {
+            view: view.into(),
+            focus,
+            subscribe_dismiss: Box::new(move |window, cx| {
+                cx.subscribe_in(&dismissable, window, |_, _, _: &DismissEvent, window, _| {
+                    window.remove_window();
+                })
+            }),
+        }
+    }
+}
+
+/// The root view of a popover window.
+pub struct PopoverWindow {
+    content: AnyView,
+    fit: FitToContent,
+    _dismiss: Subscription,
+}
+
+impl Render for PopoverWindow {
+    fn render(&mut self, window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+        self.fit.wrap(self.content.clone(), window)
+    }
+}
+
+/// Opens a popover below `anchor` (in `parent`'s window coordinates), its
+/// right edge aligned with the anchor's, sliding and flipping to stay on the
+/// output. It grabs the pointer, so it must be opened from a mouse-down.
+/// `build` makes the content inside the new window; `on_closed` runs when the
+/// window goes away, however that happens (dismissed, outside click, removed).
+pub fn open(
+    parent: AnyWindowHandle,
+    anchor: Bounds<Pixels>,
+    build: impl FnOnce(&mut Window, &mut App) -> PopoverContent + 'static,
+    on_closed: impl FnOnce(&mut App) + 'static,
+    cx: &mut App,
+) -> Task<Result<WindowHandle<PopoverWindow>>> {
+    let options = WindowOptions {
+        titlebar: None,
+        // A guess; FitToContent corrects it after the first layout.
+        window_bounds: Some(WindowBounds::Windowed(Bounds {
+            origin: point(px(0.), px(0.)),
+            size: FitToContent::outer_size(size(px(200.), px(120.))),
+        })),
+        window_background: WindowBackgroundAppearance::Transparent,
+        kind: WindowKind::AnchoredPopup(PopupOptions {
+            parent,
+            anchor_rect: anchor,
+            anchor: PopupAnchor::BottomRight,
+            gravity: PopupGravity::BottomLeft,
+            constraint_adjustment: PopupConstraintAdjustment::SLIDE_X
+                | PopupConstraintAdjustment::FLIP_Y,
+            offset: point(px(0.), px(4.)),
+            grab: true,
+        }),
+        ..Default::default()
+    };
+    cx.open_window(options, move |window, cx| {
+        let content = build(window, cx);
+        cx.new(|cx| {
+            cx.on_release(move |_, cx| on_closed(cx)).detach();
+            content.focus.focus(window, cx);
+            PopoverWindow {
+                _dismiss: (content.subscribe_dismiss)(window, cx),
+                content: content.view,
+                fit: FitToContent::new(),
+            }
+        })
+    })
+}
 
 /// Transparent margin around popover content, outside the popup's window
 /// geometry: room for the content's drop shadow. The compositor places and
