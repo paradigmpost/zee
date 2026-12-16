@@ -5,6 +5,8 @@ Follows: [`0000-gpui-shell.md`](0000-gpui-shell.md). Sets the rules for [`0100-s
 
 ## Goal
 
+Words: a **session** (or "login" below, as in "the Zee (niri) login") is what runs after you log in: compositor, zee and helpers, listed in `/usr/share/wayland-sessions/`. The **login screen** is the display manager (SDDM here), shared by every session; its look is `0007` §6.
+
 zee becomes the desktop, not a skin for Plasma. Two logins, both named for what runs under zee:
 
 - **Zee (niri):** niri plus zee. No Plasma at all.
@@ -52,7 +54,7 @@ For comparison, not as dependencies:
 ## Order
 
 1. **Zee (niri)** first, in this order:
-   1. **The login:** `niri/session/` with its own installer, next to `plasma/session/`: a session entry, a systemd user target starting zee and the standalone helpers (polkit agent, portals, PowerDevil, Night Light), and niri `binds` for zee's commands (launcher, switcher, volume, brightness).
+   1. **The session** (what the login screen starts once you've logged in; not the login screen itself, which is SDDM's, `0007` §6): `niri/session/` with its own installer, next to `plasma/session/`: a session entry in `/usr/share/wayland-sessions/`, a systemd user target starting zee and the standalone helpers (polkit agent, portals, PowerDevil, Night Light), and niri `binds` for zee's commands (launcher, switcher, volume, brightness).
    2. **Lock, idle and sleep:** `zee-lock` (GPUI fork branch above), `org.freedesktop.ScreenSaver`, lock before sleep, screens off.
    3. **Brightness and its keys** through PowerDevil.
    4. **Theme sync** (`0007`), including the SDDM theme (`0007` §6).
