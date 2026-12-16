@@ -29,13 +29,18 @@ What kde-gtk-config and the Global Theme do on Plasma, done by zee on the new lo
 3. **Cursor:** `XCURSOR_THEME` and `XCURSOR_SIZE` in the session's environment, niri's `cursor` section, and the gsettings keys above. Theme: Breeze's (`breeze_cursors`) to start.
 4. **Who writes, and when:** these are per-user files that every login shares (as on Plasma, `0003` "Decided"), so writing them changes normal Plasma's GTK and Qt settings too. Options: the login's session script at start, or zee on startup when it isn't on "Plasma (zee)". Decide when building; the session script is simpler and keeps zee out of it.
 5. **Light and dark:** the portal's `org.freedesktop.appearance color-scheme`, together with `0100` §2.4's theme switch.
-6. **Tests:** a nested-session check that a GTK 3, a libadwaita and a Qt window pick up the icon theme, fonts and colors with only zee's writer running (no kde-gtk-config).
+6. **Login screen: an SDDM theme in zee's look** (decided 2026-12-15). The display manager is shared by every login; this machine runs SDDM 0.21, with its Qt 6 greeter (`sddm-greeter-qt6`).
+   - A QML theme reusing the lock screen's pieces (`plasma/session/shell/contents/lockscreen/`) and its exported tokens: clock, date, a card with the user, password and a **session picker** (it's where you choose Zee (niri), Zee (KWin), Plasma…), plus power buttons. SDDM's own API (`sddm.login()`, `userModel`, `sessionModel`) instead of kscreenlocker's.
+   - No wallpaper of the user's before login: a plain background in `background`, or a fixed image shipped with the theme.
+   - Part of the toolkit themes, but it needs root: the theme goes in `/usr/share/sddm/themes/zee/` (the `sddm` user reads it), selected by `/etc/sddm.conf.d/zee.conf` (`[Theme] Current=zee`). The installer prints the `sudo` commands. Today's is Breeze's (`plasma-desktop`).
+   - Tests: `sddm-greeter-qt6 --test-mode --theme DIR` runs a theme as an ordinary window, so it can run in nested KWin and niri like the lock-screen preview (no real login is attempted in test mode).
+7. **Tests:** a nested-session check that a GTK 3, a libadwaita and a Qt window pick up the icon theme, fonts and colors with only zee's writer running (no kde-gtk-config).
 
 ## Later
 
-- **Login screen:** the display manager is shared by every login (SDDM here). An SDDM theme in zee's look could reuse the lock screen's QML (`0001` §2) and tokens, as part of the toolkit themes.
 - zee's theme setting (`0500`) as the single source: changing it regenerates the toolkit themes and rewrites the settings above.
 
 ## Done when
 
 - On "Zee (niri)" and "Zee (KWin)", GTK 3, libadwaita and Qt apps show zee's colors, icons, fonts and cursor with no Plasma process running, and `tests/ui/` checks it.
+- SDDM shows zee's login screen, with a session picker, checked in test mode by `tests/ui/`.

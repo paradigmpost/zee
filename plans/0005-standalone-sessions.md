@@ -42,7 +42,12 @@ No (checked 2026-12-15):
 
 For comparison, not as dependencies:
 - **Lock:** `swaylock` (niri's default config binds Super+Alt+L to it; checked in niri 26.04's built-in config); also `hyprlock`, `gtklock`, or the lock built into a full shell (DankMaterialShell, Noctalia). With `swayidle`/`hypridle` for idle → lock → screens off → suspend.
-- **Login screen:** any display manager; it isn't per-session. niri ships a session entry (`niri.desktop`, running `niri-session`, its systemd integration). Common: greetd with `tuigreet` or `regreet`, SDDM, GDM. This machine runs SDDM, which lists every installed session. A zee-styled SDDM theme is an idea in `0007`.
+- **Login screen:** any display manager; it isn't per-session. niri ships a session entry (`niri.desktop`, running `niri-session`, its systemd integration). Common: greetd with `tuigreet` or `regreet`, SDDM, GDM. This machine runs SDDM, which lists every installed session. zee gets its own SDDM theme (decided 2026-12-15, `0007` §6).
+
+### swaylock and swayidle next to PowerDevil
+
+- **swaylock** doesn't conflict with PowerDevil: it's only a locker, an alternative to `zee-lock`. It does conflict with `zee-lock` itself: only one client can hold `ext-session-lock-v1`. Usable as a stand-in while `zee-lock` is built: zee's `org.freedesktop.ScreenSaver.Lock` runs `swaylock` until then.
+- **swayidle** overlaps PowerDevil: both are idle policies (timeouts → dim, screens off, suspend), so running both for the same actions means two timers and two sets of inhibitions. Both honor Wayland idle inhibitors (`ext-idle-notify-v1` respects them), but only PowerDevil sees D-Bus inhibitions (`org.freedesktop.ScreenSaver.Inhibit`, `PowerManagement.Inhibit`), so swayidle could turn screens off during a video PowerDevil knows about. It could fill only PowerDevil's gaps (screens off, `before-sleep` lock), but then it still misses those inhibitions. Not used: zee fills the gaps and sees the same inhibitions PowerDevil does.
 
 ## Order
 
@@ -50,7 +55,7 @@ For comparison, not as dependencies:
    1. **The login:** `niri/session/` with its own installer, next to `plasma/session/`: a session entry, a systemd user target starting zee and the standalone helpers (polkit agent, portals, PowerDevil, Night Light), and niri `binds` for zee's commands (launcher, switcher, volume, brightness).
    2. **Lock, idle and sleep:** `zee-lock` (GPUI fork branch above), `org.freedesktop.ScreenSaver`, lock before sleep, screens off.
    3. **Brightness and its keys** through PowerDevil.
-   4. **Theme sync** (`0007`).
+   4. **Theme sync** (`0007`), including the SDDM theme (`0007` §6).
    5. **Tray icons:** the SNI watcher, `0100`'s first piece.
 2. **Zee (KWin)**: reuses what (1) built. What's left is KWin-specific: starting KWin and its own dependencies, which mostly stay (lock screen, portal, kglobalaccel). Global shortcuts are still one config shared with Plasma, so `zee-session-kwin take`/`restore` stays.
 3. Decide the fate of "Plasma (zee)", and rename the logins: today's `Name=` only, keeping `zee-plasma.desktop` so display managers remember the last session.
