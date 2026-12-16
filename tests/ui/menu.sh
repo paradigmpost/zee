@@ -1,6 +1,7 @@
 # The panel's gear menu: a grabbing xdg_popup anchored to the gear button.
 # Layout assumption: the gear sits 18 px from the right edge of the first
-# output, and "Power Profile…" is the last row of the menu, below and left of it.
+# output; "Power Profile…" is the third row of the menu, below and left of it,
+# and the power rows (Lock Screen … Shut Down…) end about 245 px down.
 gear_x=$(( OUT_X[0] + OUT_W[0] - 18 )); gear_y=16
 entry_x=$(( gear_x - 100 )); entry_y=120
 
@@ -36,9 +37,10 @@ expect 'popover closed: item=quick-settings'
 shot 4-outside
 
 step click-just-below
-# The popup is sized to the menu: a click 20 px below its last row is outside.
+# The popup is sized to the menu: a click below its last row is outside. Not
+# on a row: one of them locks the screen.
 click $gear_x $gear_y
-click $entry_x $(( entry_y + 40 ))
+click $entry_x 290
 expect 'popover closed: item=quick-settings'
 
 step gear-toggles
