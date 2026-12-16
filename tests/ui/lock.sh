@@ -1,5 +1,5 @@
-# zee's niri lock screen (plans/0005 1.2): `zee msg lock` and
-# org.freedesktop.ScreenSaver start `zee lock-screen`, which locks the session
+# zee's niri lock screen (plans/0005 1.2): `zee msg lock` starts
+# `zee lock-screen`, which locks the session
 # (ext-session-lock-v1) and unlocks on the right password. The password goes
 # to a stand-in authenticator (ZEE_LOCK_TEST_PASSWORD, debug builds only): the
 # real PAM is never asked. logind isn't involved: nested sessions share this
@@ -7,11 +7,6 @@
 requires niri
 # zee-env: ZEE_LOCK_TEST_PASSWORD=hunter2
 
-screensaver() {
-    gdbus call --session --dest org.freedesktop.ScreenSaver \
-        --object-path /org/freedesktop/ScreenSaver \
-        --method "org.freedesktop.ScreenSaver.$1" "${@:2}" 2>>"$dir/msg.log"
-}
 locker_pid() { pgrep -f "$ZEE lock-screen" | head -1; }
 # Types only to the stand-in authenticator: never to the real PAM, where a
 # wrong password counts against this machine's account (pam_faillock).
@@ -47,7 +42,6 @@ expect 'screensaver: locking \(power\)'
 expect 'lock: locked'
 expect 'screensaver: locked'
 expect 'lock: prompt'
-[[ $(screensaver GetActive) == "(true,)" ]] || fail "GetActive isn't true"
 
 step wrong-password
 type_password wrong
@@ -58,12 +52,10 @@ step unlocks
 type_password hunter2
 expect 'lock: unlocked'
 expect 'screensaver: unlocked'
-[[ $(screensaver GetActive) == "(false,)" ]] || fail "GetActive isn't false"
 [[ -z $(locker_pid) ]] || fail "the locker is still running"
 
-step dbus-lock
-screensaver Lock >/dev/null
-expect 'screensaver: locking \(ScreenSaver.Lock\)'
+step relock
+zee_msg lock
 expect 'screensaver: locked'
 
 step locker-crash
@@ -74,10 +66,3 @@ expect 'lock: locked'
 expect 'lock: prompt'
 type_password hunter2
 expect 'screensaver: unlocked'
-
-step inhibit
-# gdbus exits straight after the call: its inhibition goes with it.
-cookie=$(screensaver Inhibit test-app "a test" | sed -nE 's/.* ([0-9]+),\)/\1/p')
-[[ -n $cookie ]] || fail "Inhibit returned no cookie"
-expect "screensaver: inhibit app=\"test-app\" cookie=$cookie"
-expect "screensaver: uninhibit cookie=$cookie \(owner gone\)"

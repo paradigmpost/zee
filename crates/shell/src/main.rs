@@ -12,6 +12,7 @@ mod background;
 mod commands;
 mod compositor;
 mod icons;
+mod idle;
 mod launcher;
 mod lock;
 mod notifications;

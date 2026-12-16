@@ -26,6 +26,9 @@ lucide-static-svg.workspace = true
 freedesktop-icons.workspace = true
 nucleo-matcher.workspace = true
 pam-client.workspace = true
+wayland-client.workspace = true
+# ext-idle-notify-v1 (idle.rs) is in the staging set.
+wayland-protocols = { workspace = true, features = ["staging"] }
 unicode-segmentation.workspace = true
 zee_backend_kwin.workspace = true
 zee_backend_niri.workspace = true

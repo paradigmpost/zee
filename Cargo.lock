@@ -6977,6 +6977,8 @@ dependencies = [
  "theme",
  "ui",
  "unicode-segmentation",
+ "wayland-client",
+ "wayland-protocols",
  "zbus 5.19.0",
  "zee_backend_kwin",
  "zee_backend_niri",
