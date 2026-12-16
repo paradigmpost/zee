@@ -1,6 +1,6 @@
 # 0005 — Sessions without Plasma: "Zee (niri)" and "Zee (KWin)"
 
-Status: **decided, starting with Zee (niri)** (2026-12-15; see "Decided" and "Order"). Reopens `0000` §7's "How much of Plasma to keep: all of it except plasmashell".
+Status: **Zee (niri) mostly built and in daily use (2026-12-16); Zee (KWin) next.** See "Order" and "Where niri stands". Reopens `0000` §7's "How much of Plasma to keep: all of it except plasmashell".
 Follows: [`0000-gpui-shell.md`](0000-gpui-shell.md). Sets the rules for [`0100-system-tray.md`](0100-system-tray.md) and [`0300-notifications.md`](0300-notifications.md), which come later by number but are partly built already (see "What this means for 0100 and 0300").
 
 ## Goal
@@ -54,8 +54,8 @@ For comparison, not as dependencies:
 ## Order
 
 1. **Zee (niri)** first, in this order:
-   1. **The session** — built 2026-12-15, waiting on a real-login check (below). (What the login screen starts once you've logged in; not the login screen itself, which is SDDM's, `0007` §6): `niri/session/` with its own installer, next to `plasma/session/`: a session entry in `/usr/share/wayland-sessions/`, a systemd user target starting zee and the standalone helpers (polkit agent, portals, PowerDevil, Night Light), and niri `binds` for zee's commands (launcher, switcher, volume, brightness).
-   2. **Lock, idle and sleep:** `zee-lock` (GPUI fork branch above), `org.freedesktop.ScreenSaver`, lock before sleep, screens off. Built 2026-12-16 except screens off (below).
+   1. **The session** — built 2026-12-15; real login checked 2026-12-16 (works). (What the login screen starts once you've logged in; not the login screen itself, which is SDDM's, `0007` §6): `niri/session/` with its own installer, next to `plasma/session/`: a session entry in `/usr/share/wayland-sessions/`, a systemd user target starting zee and the standalone helpers (polkit agent, portals, PowerDevil, Night Light), and niri `binds` for zee's commands (launcher, switcher, volume, brightness).
+   2. **Lock, idle and sleep:** `zee-lock` (GPUI fork branch above), `org.freedesktop.ScreenSaver`, lock before sleep, screens off. Built 2026-12-16 and used on a real login (lock, suspend, unlock) except screens off (below).
    3. **Brightness and its keys** through PowerDevil.
    4. **Theme sync** (`0007`), including the SDDM theme (`0007` §6).
    5. **Tray icons:** the SNI watcher, `0100`'s first piece.
@@ -77,6 +77,11 @@ For comparison, not as dependencies:
    - Test: `tests/ui/lock.sh` (locking, a wrong and a right password, a killed locker) and `tests/ui/idle-lock.sh`.
    - ⚠ Screens off: PowerDevil's DPMS needs `org_kde_kwin_dpms`, which niri lacks, so its "turn off screen" does nothing on niri yet. Decide after the real-login check whether zee follows PowerDevil (it signals its idle actions) or runs its own timer, calling `niri msg action power-off-monitors`.
    - Real-login check: lock from the gear menu, Super+Alt+L and `loginctl lock-session`; a wrong password, then the right one; suspend (the screen is locked on resume); PowerDevil's idle dimming and lock (shorten its timers in System Settings → Power Management, or `powerdevilrc`); a video in a browser keeps the screen on; `journalctl --user -u zee-niri-powerdevil` is free of errors about a missing Plasma.
+   Where niri stands (2026-12-16, after the first real logins):
+   - Works: login, panel, launcher, switcher, volume keys, polkit, lock (keys, menu, logind, before sleep, idle via `idle.rs`), wallpaper (transparent workspaces), PowerDevil running.
+   - Real-login fixes that day: the installed binary predated the GPUI lock-surface fix (red screen); crashing lockers counted PAM failures (PAM now starts only after Enter); `/etc/pam.d/zee-lock` lacked `account`; niri owns `org.freedesktop.ScreenSaver` (zee no longer serves it).
+   - Needs a check on the next login: `idle-lock.sh` and the changed `lock.sh` haven't run nested yet; dark mode for KDE/Qt apps and the portal (`0007` "Where things stand"); a video keeping the screen awake through niri's inhibitor.
+   - Left before calling niri done: screens off (PowerDevil can't on niri; zee via `niri msg action power-off-monitors`), brightness keys (1.3), the rest of `0007` (GTK settings writer, cursor, SDDM theme), tray watcher (1.5), Wi-Fi secret agent (`0200`), keyboard layout. Known gap: a lid set to "turn off screen"/"do nothing" doesn't lock.
 2. **Zee (KWin)**: reuses what (1) built. What's left is KWin-specific: starting KWin and its own dependencies, which mostly stay (lock screen, portal, kglobalaccel). Global shortcuts are still one config shared with Plasma, so `zee-session-kwin take`/`restore` stays.
 3. Decide the fate of "Plasma (zee)", and rename the logins: today's `Name=` only, keeping `zee-plasma.desktop` so display managers remember the last session.
 
