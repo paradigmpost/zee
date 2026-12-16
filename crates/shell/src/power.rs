@@ -154,7 +154,9 @@ fn ksmserver_running() -> bool {
     let has_owner = || -> Result<bool> {
         let bus = Connection::session()?;
         let proxy = zbus::blocking::fdo::DBusProxy::new(&bus)?;
-        Ok(proxy.name_has_owner("org.kde.Shutdown".try_into()?)?)
+        // org.kde.Shutdown is D-Bus activated on demand (/usr/bin/plasma-shutdown),
+        // so check org.kde.ksmserver (which stays owned for the Plasma session).
+        Ok(proxy.name_has_owner("org.kde.ksmserver".try_into()?)?)
     };
     has_owner().unwrap_or(false)
 }

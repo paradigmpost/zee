@@ -9,7 +9,7 @@ After=zee-kwin.service
 PartOf=graphical-session.target
 
 [Service]
+# No BusName=: plasma-knighttimed.service already declares it in systemd.
+Type=exec
 ExecStart=/usr/lib/knighttimed
-Type=dbus
-BusName=org.kde.NightTime
 Slice=background.slice

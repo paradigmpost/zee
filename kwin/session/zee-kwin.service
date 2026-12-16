@@ -15,6 +15,10 @@ Wants=zee-kwin-shell.service zee-kwin-polkit.service zee-kwin-powerdevil.service
 
 [Service]
 Slice=session.slice
-Type=dbus
-BusName=org.kde.KWinWrapper
+# No BusName=: plasma-kwin_wayland.service already declares org.kde.KWinWrapper
+# in systemd's global unit table. Wait for that bus name in ExecStartPost so
+# After=zee-kwin.service units still see WAYLAND_DISPLAY exported and KWin ready.
+Type=exec
+TimeoutStartSec=15s
 ExecStart=/usr/bin/kwin_wayland_wrapper --xwayland
+ExecStartPost=/bin/sh -c 'until busctl --user status org.kde.KWinWrapper >/dev/null 2>&1; do sleep 0.1; done'

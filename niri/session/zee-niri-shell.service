@@ -9,9 +9,12 @@ StartLimitIntervalSec=60s
 StartLimitBurst=3
 
 [Service]
+# No BusName=: systemd rejects loading two units with the same BusName (zee.service
+# already declares io.github.paradigmpost.Zee). Wait for `zee msg ping` instead so
+# After=zee-niri-shell.service units (PowerDevil) still see zee ready.
+Type=exec
 ExecStart=%h/.local/bin/zee
-Type=dbus
-BusName=io.github.paradigmpost.Zee
+ExecStartPost=/bin/sh -c 'until %h/.local/bin/zee msg ping >/dev/null 2>&1; do sleep 0.1; done'
 # Always: zee never exits on purpose, so any exit is one to recover from.
 Restart=always
 Slice=session.slice

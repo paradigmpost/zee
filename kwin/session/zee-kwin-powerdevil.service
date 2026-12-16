@@ -9,9 +9,9 @@ After=zee-kwin.service zee-kwin-shell.service
 PartOf=graphical-session.target
 
 [Service]
+# No BusName=: plasma-powerdevil.service already declares it in systemd.
+Type=exec
 ExecStart=/usr/lib/org_kde_powerdevil
-Type=dbus
-BusName=org.kde.Solid.PowerManagement
 TimeoutStopSec=5sec
 Slice=background.slice
 Restart=always

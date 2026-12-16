@@ -13,13 +13,14 @@ StartLimitBurst=3
 # stops first (reverse of After=) and runs `zee-session-kwin restore` while
 # KWin is still alive.
 Environment=ZEE_SESSION_UNIT=zee-kwin.service
+# No BusName=: zee.service already declares io.github.paradigmpost.Zee in systemd.
+Type=exec
 ExecStart=%h/.local/bin/zee
+ExecStartPost=/bin/sh -c 'until %h/.local/bin/zee msg ping >/dev/null 2>&1; do sleep 0.1; done'
 # Keyboard shortcuts and maximized title bars for this session only; given back
 # when zee stops.
 ExecStartPost=-%h/.local/bin/zee-session-kwin take
 ExecStopPost=-%h/.local/bin/zee-session-kwin restore
-Type=dbus
-BusName=io.github.paradigmpost.Zee
 # Always: zee never exits on purpose, so any exit is one to recover from.
 Restart=always
 Slice=session.slice
