@@ -1,0 +1,110 @@
+#!/usr/bin/env bash
+# Installs the "Zee (KWin)" session: KWin with zee as the shell, no Plasma
+# session (plans/0005 Order 2). Normal Plasma and "Plasma (zee)" are unchanged.
+#
+#   script/install-kwin-session              build (release) and install for this user
+#   script/install-kwin-session --uninstall  remove everything it installed
+#   script/install-kwin-session --dest DIR   install into DIR as if it were $HOME, and
+#                                            skip systemctl and the build (for checking)
+#
+# Installs (all under $HOME):
+#   ~/.local/bin/zee, zee-kwin-session, zee-session-kwin
+#   ~/.local/share/zee/zee-kwin.js, zee-kwin-restore.js   (KWin scripts, loaded per session)
+#   ~/.local/share/zee/theme/   (zee export-theme: tokens for non-GPUI parts, plans/0001 §1)
+#   ~/.local/share/plasma/shells/io.github.paradigmpost.zee/   (the lock screen, plans/0001 §2)
+#   ~/.config/systemd/user/zee-kwin.service, zee-kwin-shutdown.target,
+#     zee-kwin-shell.service, zee-kwin-polkit.service,
+#     zee-kwin-powerdevil.service, zee-kwin-knighttimed.service
+# The display manager only reads session files from system directories, so the
+# last step, which needs root, is printed for you to run:
+#   /usr/share/wayland-sessions/zee-kwin.desktop
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+dest="$HOME"; uninstall=0; dry=0
+while (( $# )); do
+    case "$1" in
+        --uninstall) uninstall=1 ;;
+        --dest) dest="$2"; dry=1; shift ;;
+        *) echo "usage: $0 [--uninstall] [--dest DIR]" >&2; exit 2 ;;
+    esac
+    shift
+done
+
+bin="$dest/.local/bin"
+share="$dest/.local/share/zee"
+units="$dest/.config/systemd/user"
+shell="$dest/.local/share/plasma/shells/io.github.paradigmpost.zee"
+UNITS=(
+    zee-kwin.service
+    zee-kwin-shutdown.target
+    zee-kwin-shell.service
+    zee-kwin-polkit.service
+    zee-kwin-powerdevil.service
+    zee-kwin-knighttimed.service
+)
+session_file=/usr/share/wayland-sessions/zee-kwin.desktop
+systemctl_user() { (( dry )) || systemctl --user "$@"; }
+
+if (( uninstall )); then
+    # Give KWin its shortcuts back first, in case a zee session left them taken.
+    if [[ ! -f "$units/zee.service" && -x "$bin/zee-session-kwin" ]] && (( ! dry )); then
+        "$bin/zee-session-kwin" restore || true
+    fi
+    for unit in "${UNITS[@]}"; do rm -f "$units/$unit"; done
+    rm -f "$bin/zee-kwin-session"
+    # Keep KWin scripts, tokens, and lock screen while "Plasma (zee)" needs them.
+    if [[ ! -f "$units/zee.service" ]]; then
+        rm -f "$bin/zee-session-kwin" "$share/zee-kwin.js" "$share/zee-kwin-restore.js"
+        rm -rf "$share/theme" "$shell"
+    fi
+    # Keep zee itself while another zee session still needs it.
+    if [[ ! -f "$units/zee.service" && ! -f "$units/zee-niri.service" ]]; then
+        rm -f "$bin/zee"
+    fi
+    rmdir "$share" "$(dirname "$shell")" "$dest/.local/share/plasma" 2>/dev/null || true
+    systemctl_user daemon-reload
+    echo "Removed. If you installed the session entry, also run:"
+    echo "  sudo rm $session_file"
+    exit 0
+fi
+
+if (( ! dry )); then
+    cargo build --release -p zee
+fi
+mkdir -p "$bin" "$share" "$units"
+if [[ -f target/release/zee ]]; then
+    install -m755 target/release/zee "$bin/zee"
+elif (( ! dry )); then
+    echo "target/release/zee is missing" >&2; exit 1
+fi
+install -m755 kwin/session/zee-kwin-session plasma/session/zee-session-kwin "$bin/"
+install -m644 plasma/session/zee-kwin.js plasma/session/zee-kwin-restore.js "$share/"
+for unit in "${UNITS[@]}"; do install -m644 "kwin/session/$unit" "$units/"; done
+# The lock screen: a Plasma shell package holding only lockscreen/, which
+# kscreenlocker loads in zee sessions (zee-kwin-session sets PLASMA_DEFAULT_SHELL).
+rm -rf "$shell"
+mkdir -p "$(dirname "$shell")"
+cp -r plasma/session/shell "$shell"
+# The dry run (--dest) doesn't build, so its zee may be too old to export.
+if (( ! dry )); then
+    rm -rf "$share/theme"
+    "$bin/zee" export-theme "$share/theme"
+    "$bin/zee" export-theme "$shell/contents/lockscreen/theme"
+fi
+systemctl_user daemon-reload
+
+entry=$(sed "s|@BINDIR@|$HOME/.local/bin|g" kwin/session/zee-kwin.desktop.in)
+if (( dry )); then
+    printf '%s\n' "$entry" >"$dest/zee-kwin.desktop"
+    echo "Installed into $dest (no build, no systemctl)."
+    exit 0
+fi
+echo "Installed for $USER."
+if [[ "$(cat "$session_file" 2>/dev/null)" != "$entry" ]]; then
+    echo "To add \"Zee (KWin)\" to the login screen, run:"
+    echo "  sudo install -m644 /dev/stdin $session_file <<'EOF'"
+    printf '%s\n' "$entry"
+    echo "EOF"
+fi
+echo "Then log out and pick \"Zee (KWin)\". Logs: journalctl --user -u zee-kwin -u zee-kwin-shell -b"

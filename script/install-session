@@ -44,12 +44,17 @@ if (( uninstall )); then
         [[ -x "$bin/$helper" ]] && (( ! dry )) && "$bin/$helper" restore || true
     done
     systemctl_user disable zee.service 2>/dev/null || true
-    # zee itself stays while the "Zee (niri)" session (script/install-niri-session) needs it.
-    [[ -f "$units/zee-niri.service" ]] || rm -f "$bin/zee"
-    rm -f "$bin/zee-session" "$bin/zee-session-kwin" "$share/zee-kwin.js" "$share/zee-kwin-restore.js" \
-        "$bin/zee-session-shortcuts" "$share/zee-shortcuts.js" \
+    # zee itself stays while another zee session (niri or standalone KWin) needs it.
+    if [[ ! -f "$units/zee-niri.service" && ! -f "$units/zee-kwin.service" ]]; then
+        rm -f "$bin/zee"
+    fi
+    rm -f "$bin/zee-session" "$bin/zee-session-shortcuts" "$share/zee-shortcuts.js" \
         "$units/zee.service" "$units/plasma-plasmashell.service.d/zee.conf"
-    rm -rf "$share/theme" "$shell"
+    # KWin scripts, tokens, and lock screen stay while "Zee (KWin)" needs them.
+    if [[ ! -f "$units/zee-kwin.service" ]]; then
+        rm -f "$bin/zee-session-kwin" "$share/zee-kwin.js" "$share/zee-kwin-restore.js"
+        rm -rf "$share/theme" "$shell"
+    fi
     rmdir "$share" "$units/plasma-plasmashell.service.d" "$(dirname "$shell")" "$dest/.local/share/plasma" 2>/dev/null || true
     systemctl_user daemon-reload
     echo "Removed. If you installed the session entry, also run:"

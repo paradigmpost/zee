@@ -1,0 +1,15 @@
+# KDE's Night Time schedule helper (knighttimed) for KWin's built-in Night Light
+# in the "Zee (KWin)" session (plans/0005 Order 2). Optional: skipped if not
+# installed.
+[Unit]
+Description=KDE Night Time Service (Zee (KWin) session)
+ConditionPathExists=/usr/lib/knighttimed
+BindsTo=zee-kwin.service
+After=zee-kwin.service
+PartOf=graphical-session.target
+
+[Service]
+ExecStart=/usr/lib/knighttimed
+Type=dbus
+BusName=org.kde.NightTime
+Slice=background.slice

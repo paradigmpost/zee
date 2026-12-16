@@ -1,0 +1,17 @@
+# PowerDevil (idle dimming, DPMS, suspend, lid and power buttons, brightness
+# keys and battery warnings) in the "Zee (KWin)" session (plans/0005 Order 2):
+# runs without Plasma. Ordered after zee so zee's org.kde.osdService is up
+# before PowerDevil needs it.
+[Unit]
+Description=Powerdevil (Zee (KWin) session)
+BindsTo=zee-kwin.service
+After=zee-kwin.service zee-kwin-shell.service
+PartOf=graphical-session.target
+
+[Service]
+ExecStart=/usr/lib/org_kde_powerdevil
+Type=dbus
+BusName=org.kde.Solid.PowerManagement
+TimeoutStopSec=5sec
+Slice=background.slice
+Restart=always

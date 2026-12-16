@@ -4,8 +4,10 @@
 //! - With Plasma's session manager running (ksmserver, "Plasma (zee)"), log
 //!   out, restart and shut down go through it (`org.kde.Shutdown`), so apps
 //!   are asked to close and the session is saved, as from Plasma's own menu.
-//! - Without it, logging out ends the compositor's session (niri) or the
-//!   logind session, and restart and shut down go to logind.
+//! - Without it, logging out ends the compositor's session (niri, or the
+//!   systemd user unit named by `ZEE_SESSION_UNIT` on Zee (KWin), so
+//!   `ExecStopPost` restores KWin shortcuts before KWin exits) or falls back
+//!   to logind; restart and shut down go to logind.
 //! - Lock: on KWin, logind, whose `Lock` signal kscreenlocker follows; on
 //!   niri, zee's own locker (`screensaver.rs`), which follows that signal too.
 //! - Suspend always goes to logind.
@@ -108,6 +110,7 @@ pub fn run(action: Action, cx: &mut App) {
 enum Route {
     Ksmserver,
     Niri,
+    Systemd,
     Logind,
 }
 
@@ -116,20 +119,35 @@ impl fmt::Display for Route {
         f.write_str(match self {
             Route::Ksmserver => "ksmserver",
             Route::Niri => "niri",
+            Route::Systemd => "systemd",
             Route::Logind => "logind",
         })
     }
 }
 
 fn route(action: Action) -> Route {
+    route_with(
+        action,
+        ksmserver_running(),
+        std::env::var_os("NIRI_SOCKET").is_some(),
+        session_unit().is_some(),
+    )
+}
+
+fn route_with(action: Action, ksmserver: bool, niri: bool, has_session_unit: bool) -> Route {
     match action {
         Action::Lock | Action::Suspend => Route::Logind,
-        Action::LogOut | Action::Restart | Action::ShutDown if ksmserver_running() => {
-            Route::Ksmserver
-        }
-        Action::LogOut if std::env::var_os("NIRI_SOCKET").is_some() => Route::Niri,
+        Action::LogOut | Action::Restart | Action::ShutDown if ksmserver => Route::Ksmserver,
+        Action::LogOut if niri => Route::Niri,
+        Action::LogOut if has_session_unit => Route::Systemd,
         _ => Route::Logind,
     }
+}
+
+fn session_unit() -> Option<String> {
+    std::env::var("ZEE_SESSION_UNIT")
+        .ok()
+        .filter(|unit| !unit.is_empty())
 }
 
 fn ksmserver_running() -> bool {
@@ -165,6 +183,14 @@ fn perform(action: Action) -> Result<()> {
                 .status()
                 .context("running niri msg")?;
             anyhow::ensure!(status.success(), "niri msg action quit: {status}");
+        }
+        Route::Systemd => {
+            let unit = session_unit().context("ZEE_SESSION_UNIT is unset")?;
+            let status = std::process::Command::new("systemctl")
+                .args(["--user", "stop", &unit])
+                .status()
+                .context("running systemctl --user stop")?;
+            anyhow::ensure!(status.success(), "systemctl --user stop {unit}: {status}");
         }
         Route::Logind => logind(action)?,
     }
@@ -204,4 +230,30 @@ fn logind(action: Action) -> Result<()> {
         Action::ShutDown => manager("PowerOff")?,
     };
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn picks_logout_route_by_session_type() {
+        assert_eq!(
+            route_with(Action::LogOut, true, false, true),
+            Route::Ksmserver
+        );
+        assert_eq!(route_with(Action::LogOut, false, true, false), Route::Niri);
+        assert_eq!(
+            route_with(Action::LogOut, false, false, true),
+            Route::Systemd
+        );
+        assert_eq!(
+            route_with(Action::LogOut, false, false, false),
+            Route::Logind
+        );
+        assert_eq!(
+            route_with(Action::Restart, false, false, true),
+            Route::Logind
+        );
+    }
 }

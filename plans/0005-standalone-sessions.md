@@ -1,6 +1,6 @@
 # 0005 — Sessions without Plasma: "Zee (niri)" and "Zee (KWin)"
 
-Status: **Zee (niri) mostly built and in daily use (2026-12-16); Zee (KWin) next.** See "Order" and "Where niri stands". Reopens `0000` §7's "How much of Plasma to keep: all of it except plasmashell".
+Status: **Zee (niri) and Zee (KWin) built (2026-12-16); real-login checks and Order 3 next.** See "Order" and "Where niri stands". Reopens `0000` §7's "How much of Plasma to keep: all of it except plasmashell".
 Follows: [`0000-gpui-shell.md`](0000-gpui-shell.md). Sets the rules for [`0100-system-tray.md`](0100-system-tray.md) and [`0300-notifications.md`](0300-notifications.md), which come later by number but are partly built already (see "What this means for 0100 and 0300").
 
 ## Goal
@@ -83,7 +83,13 @@ For comparison, not as dependencies:
    - Needs a check on a real login after reinstalling (`script/install-niri-session`): monitor sleep/wake while locked, idle screen-off, brightness keys + OSD, `zee-portals.conf`, video keeping screen awake. (`script/ui-test niri lock idle-lock niri-session` all passed 2026-12-16.)
    - Left before moving on to Zee (KWin): only the checks above (all niri code is built). Known gap: a lid set to "turn off screen"/"do nothing" doesn't lock.
    - Moved to later plans (not blocking Zee (niri)): rest of `0007` (GTK/Qt/cursor writer, after Zee (KWin)), SDDM theme (`0150`), SNI tray watcher (`0100`), Wi-Fi secret agent (`0200`), packaging (`0250`). Keyboard layout stays out of scope (`0200`).
-2. **Zee (KWin)**: reuses what (1) built. What's left is KWin-specific: starting KWin and its own dependencies, which mostly stay (lock screen, portal, kglobalaccel). Global shortcuts are still one config shared with Plasma, so `zee-session-kwin take`/`restore` stays.
+2. **Zee (KWin)** — **built 2026-12-16** (`kwin/session/`, `script/install-kwin-session`):
+   - `zee-kwin-session` (what SDDM runs) mirrors `zee-niri-session`: exports `XDG_SESSION_TYPE=wayland`, `XDG_CURRENT_DESKTOP=KDE` (so `xdg-desktop-portal-kde` runs and Zee (niri)'s `zee-portals.conf` never matches), `XDG_CONFIG_DIRS=~/.config/kdedefaults:…` + `QT_QPA_PLATFORMTHEME=kde` (`0007`), and `PLASMA_DEFAULT_SHELL=io.github.paradigmpost.zee` (for `kscreenlocker`, `0001` §2); starts `zee-kwin.service`; on exit stops `graphical-session.target` via `zee-kwin-shutdown.target` and unsets all session env vars so normal Plasma never inherits `PLASMA_DEFAULT_SHELL`.
+   - `zee-kwin.service` runs `/usr/bin/kwin_wayland_wrapper --xwayland` (`Type=dbus`, `BusName=org.kde.KWinWrapper`, which exports `WAYLAND_DISPLAY`/`DISPLAY`/`XAUTHORITY` to systemd and D-Bus before registering the name) and pulls in `zee-kwin-shell.service`, `zee-kwin-polkit.service`, `zee-kwin-powerdevil.service` and `zee-kwin-knighttimed.service` (`ConditionPathExists=/usr/lib/knighttimed`). Nothing is enabled; normal Plasma and "Plasma (zee)" are untouched.
+   - `zee-kwin-shell.service` sets `Environment=ZEE_SESSION_UNIT=zee-kwin.service` so `zee msg log-out` / power menu → Log Out stops `zee-kwin.service` (`power.rs`, `Route::Systemd`). Because systemd shuts down in reverse `After=` order, `zee-kwin-shell.service` stops first and runs `ExecStopPost=zee-session-kwin restore` while KWin is still alive, returning Alt+Tab, volume keys, effects and window borders cleanly before KWin exits.
+   - `xdg-desktop-portal-kde` stays D-Bus activated (`plasma-xdg-desktop-portal-kde.service`, `PartOf=graphical-session.target`), so no duplicate unit is needed.
+   - Locking stays `kscreenlocker` inside KWin (`Meta+L`/`Ctrl+Alt+L` live in `libKScreenLocker`, no `ksmserver` needed); `screensaver.rs`/`idle.rs` stay niri-only.
+   - Real-login check: install (`script/install-kwin-session` + printed `sudo install` for `/usr/share/wayland-sessions/zee-kwin.desktop`), log in from SDDM, verify no `plasmashell`/`ksmserver`/`kded6` running; panel, launcher (`Meta+Space`), Alt+Tab, volume keys + OSD, brightness keys + OSD, maximized title bars hidden (`0003`), lock screen (`Meta+L` + gear menu → Lock Screen, zee QML theme), polkit prompt (`pkexec true`), Night Light toggle, dark mode in KDE/Qt/GTK apps, browser screen sharing (KDE portal), Log Out (returns to SDDM and restores shortcuts cleanly in normal Plasma).
 3. Decide the fate of "Plasma (zee)", and rename the logins: today's `Name=` only, keeping `zee-plasma.desktop` so display managers remember the last session.
 
 ## Each Plasma piece

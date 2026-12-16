@@ -1,0 +1,9 @@
+# Tears down graphical-session.target when zee-kwin.service exits, matching
+# niri-shutdown.target so Zee (KWin) doesn't depend on niri.
+[Unit]
+Description=Shutdown running Zee (KWin) session
+DefaultDependencies=no
+StopWhenUnneeded=true
+
+Conflicts=graphical-session.target graphical-session-pre.target
+After=graphical-session.target graphical-session-pre.target

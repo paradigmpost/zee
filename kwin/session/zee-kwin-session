@@ -1,0 +1,59 @@
+#!/bin/sh
+# zee-kwin-session: the "Zee (KWin)" session (plans/0005 Order 2): KWin with
+# zee as the shell, without Plasma's session (no startplasma-wayland,
+# plasmashell, ksmserver, or kded). The display manager runs this
+# (zee-kwin.desktop).
+#
+# Mirrors niri/session/zee-niri-session: starts zee-kwin.service (KWin via
+# kwin_wayland_wrapper, which pulls in zee and the standalone KDE helpers)
+# instead of plasma-workspace-wayland.target. Normal Plasma and "Plasma (zee)"
+# are unchanged.
+
+# A login shell first, as niri-session does, so the profile's environment
+# (PATH, …) reaches the session.
+if [ -n "$SHELL" ] && grep -q "$SHELL" /etc/shells &&
+   ! (echo "$SHELL" | grep -q "false") && ! (echo "$SHELL" | grep -q "nologin"); then
+    if [ "$1" != '-l' ]; then
+        exec bash -c "exec -l '$SHELL' -c '$0 -l $*'"
+    else
+        shift
+    fi
+fi
+
+for unit in plasma-kwin_wayland.service zee-kwin.service; do
+    if systemctl --user -q is-active "$unit"; then
+        echo "A KWin session is already running ($unit)." >&2
+        exit 1
+    fi
+done
+
+export XDG_SESSION_TYPE=wayland
+# DesktopNames=KDE in zee-kwin.desktop sets this from SDDM; keep it when
+# launched from a TTY too, so xdg-desktop-portal picks KDE (for KWin screen
+# sharing) and apps don't match Zee (niri)'s zee-portals.conf.
+export XDG_CURRENT_DESKTOP="${XDG_CURRENT_DESKTOP:-KDE}"
+# What Plasma's startup sets up for KDE and Qt programs (plans/0007 §2):
+# - the applied global theme's choices (color scheme, dark or light) live in
+#   ~/.config/kdedefaults, which KDE programs only read when it's on the path;
+# - Qt apps follow kdeglobals through plasma-integration when asked to.
+export XDG_CONFIG_DIRS="${XDG_CONFIG_HOME:-$HOME/.config}/kdedefaults:${XDG_CONFIG_DIRS:-/etc/xdg}"
+export QT_QPA_PLATFORMTHEME=kde
+# KWin's built-in screen locker (kscreenlocker) loads zee's QML lock screen
+# from this Plasma shell package (plans/0001 §2). Unset on exit below so a
+# later normal Plasma login never inherits it.
+export PLASMA_DEFAULT_SHELL=io.github.paradigmpost.zee
+
+systemctl --user reset-failed
+# The login manager's environment, for KWin and everything it starts.
+systemctl --user import-environment
+if command -v dbus-update-activation-environment >/dev/null 2>&1; then
+    dbus-update-activation-environment --all
+fi
+
+systemctl --user --wait start zee-kwin.service
+
+# Stop graphical-session.target and what's bound to it, then drop the
+# environment KWin and this script set.
+systemctl --user start --job-mode=replace-irreversibly zee-kwin-shutdown.target
+systemctl --user unset-environment WAYLAND_DISPLAY DISPLAY XAUTHORITY XDG_SESSION_TYPE \
+    XDG_CURRENT_DESKTOP XDG_CONFIG_DIRS QT_QPA_PLATFORMTHEME PLASMA_DEFAULT_SHELL

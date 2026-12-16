@@ -46,8 +46,10 @@ systemctl_user() { (( dry )) || systemctl --user "$@"; }
 if (( uninstall )); then
     for unit in "${UNITS[@]}"; do rm -f "$units/$unit"; done
     rm -f "$bin/zee-niri-session" "$share/niri.kdl" "$portals/zee-portals.conf"
-    # zee itself stays while the "Plasma (zee)" session (script/install-session) needs it.
-    [[ -f "$units/zee.service" ]] || rm -f "$bin/zee"
+    # zee itself stays while another zee session ("Plasma (zee)" or "Zee (KWin)") needs it.
+    if [[ ! -f "$units/zee.service" && ! -f "$units/zee-kwin.service" ]]; then
+        rm -f "$bin/zee"
+    fi
     rmdir "$share" "$portals" 2>/dev/null || true
     systemctl_user daemon-reload
     echo "Removed. Your settings stay in $config/niri.kdl; delete them if you like."

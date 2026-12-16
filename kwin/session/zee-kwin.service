@@ -1,0 +1,20 @@
+# KWin for the "Zee (KWin)" session (plans/0005 Order 2), started by
+# zee-kwin-session. Uses kwin_wayland_wrapper (which creates the Wayland and
+# XWayland sockets, exports WAYLAND_DISPLAY/DISPLAY/XAUTHORITY to systemd and
+# D-Bus, and registers org.kde.KWinWrapper once ready), pulling in zee and the
+# standalone KDE helpers.
+[Unit]
+Description=KWin for the Zee (KWin) session
+BindsTo=graphical-session.target
+Before=graphical-session.target
+Wants=graphical-session-pre.target
+After=graphical-session-pre.target
+Wants=xdg-desktop-autostart.target
+Before=xdg-desktop-autostart.target
+Wants=zee-kwin-shell.service zee-kwin-polkit.service zee-kwin-powerdevil.service zee-kwin-knighttimed.service
+
+[Service]
+Slice=session.slice
+Type=dbus
+BusName=org.kde.KWinWrapper
+ExecStart=/usr/bin/kwin_wayland_wrapper --xwayland

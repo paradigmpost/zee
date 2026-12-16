@@ -31,6 +31,19 @@ For `script/install-session` (`plasma/session/`). zee replaces only plasmashell,
 | `kscreenlocker` | required (a `kwin` dependency) | Locks the screen and shows zee's lock screen (plan 0001 §2). |
 | `kde-gtk-config` | optional | Carries Plasma's settings to GTK apps: icon theme, fonts, cursor, title-bar button layout, GTK theme. Without it GTK apps keep GNOME's defaults (plan 0003). zee's GTK colors don't depend on it (next section). |
 
+### The "Zee (KWin)" session
+
+For `script/install-kwin-session` (`kwin/session/`): KWin with zee as the shell, no Plasma session (plan 0005 Order 2).
+
+| Package | Needed | Why |
+|---|---|---|
+| `kwin` (6.8+) | required | `kwin_wayland_wrapper --xwayland`, global shortcuts (`kglobalaccel`), and built-in `kscreenlocker` (zee's QML lock screen, plan 0001 §2). |
+| `polkit-kde-agent` | required | The password prompt for admin actions (`zee-kwin-polkit.service`); runs without Plasma. |
+| `powerdevil` | required | Idle dimming, DPMS, suspend, lid/power buttons, brightness keys and OSD (`zee-kwin-powerdevil.service`); runs without Plasma. |
+| `xdg-desktop-portal-kde` | required | Screen sharing, file pickers and settings on KWin (D-Bus activated under `XDG_CURRENT_DESKTOP=KDE`). |
+| `plasma-integration` | optional | Qt apps follow KDE settings (`QT_QPA_PLATFORMTHEME=kde`, plan 0007). |
+| `knighttime` | optional | Night Light schedule (`zee-kwin-knighttimed.service`, skipped if absent). |
+
 ### The "Zee (niri)" session
 
 For `script/install-niri-session` (`niri/session/`): niri with zee as the shell, no Plasma (plan 0005).

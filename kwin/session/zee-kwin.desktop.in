@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Exec=@BINDIR@/zee-kwin-session
+# Not zee-kwin-session in ~/.local/bin: the greeter runs as its own user and
+# cannot read a private home, so it would hide the entry.
+TryExec=/usr/bin/kwin_wayland_wrapper
+DesktopNames=KDE
+Name=Zee (KWin)
+Comment=KWin with zee as the shell, no Plasma
