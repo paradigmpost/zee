@@ -24,6 +24,15 @@ for unit in niri.service zee-niri.service; do
     fi
 done
 
+# What Plasma's startup sets up for KDE and Qt programs (plans/0007 §2):
+# - the applied global theme's choices (the color scheme, so dark or light)
+#   live in ~/.config/kdedefaults, which KDE programs only read when it's on
+#   the config path; without it KDE's portal tells apps "light";
+# - Qt apps follow the KDE settings (colors, icons, fonts) through
+#   plasma-integration only when asked to.
+export XDG_CONFIG_DIRS="${XDG_CONFIG_HOME:-$HOME/.config}/kdedefaults:${XDG_CONFIG_DIRS:-/etc/xdg}"
+export QT_QPA_PLATFORMTHEME=kde
+
 systemctl --user reset-failed
 # The login manager's environment, for niri and everything it starts.
 systemctl --user import-environment
@@ -34,6 +43,7 @@ fi
 systemctl --user --wait start zee-niri.service
 
 # Stop graphical-session.target and what's bound to it, then drop the
-# environment niri set, as niri-session does.
+# environment niri and this script set, as niri-session does.
 systemctl --user start --job-mode=replace-irreversibly niri-shutdown.target
-systemctl --user unset-environment WAYLAND_DISPLAY DISPLAY XDG_SESSION_TYPE XDG_CURRENT_DESKTOP NIRI_SOCKET
+systemctl --user unset-environment WAYLAND_DISPLAY DISPLAY XDG_SESSION_TYPE XDG_CURRENT_DESKTOP NIRI_SOCKET \
+    XDG_CONFIG_DIRS QT_QPA_PLATFORMTHEME

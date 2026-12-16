@@ -42,6 +42,7 @@ For `script/install-niri-session` (`niri/session/`): niri with zee as the shell,
 | `powerdevil` | required | Idle dimming, locking and suspend, lid and power buttons, brightness (`zee-niri-powerdevil.service`); runs without Plasma, and locks through zee's `org.freedesktop.ScreenSaver`. |
 | `pam` | required | The lock screen's password check (`/etc/pam.d/zee-lock`, printed by the installer). Part of `base`. |
 | `xdg-desktop-portal-gnome`, `xdg-desktop-portal-gtk` | required | The portals `niri-portals.conf` picks: screen sharing, file pickers, settings. |
+| `plasma-integration` | optional | Qt apps follow the KDE settings (colors, icons, fonts, dark or light): the session sets `QT_QPA_PLATFORMTHEME=kde` (plan 0007). Without it they keep Qt's plain look. |
 | `gnome-keyring` | optional | The secrets portal `niri-portals.conf` names. |
 | `xdg-terminal-exec` | optional | Mod+T opens the user's terminal through it (also the launcher's terminal apps, above). |
 | `xwayland-satellite` | optional | X11 apps: niri starts it when an X11 app needs it. |
