@@ -1,0 +1,86 @@
+#!/usr/bin/env bash
+# Installs the "Zee (niri)" session: niri with zee as the shell, no Plasma
+# (plans/0005). The plain "Niri" login and its ~/.config/niri/config.kdl are
+# unchanged.
+#
+#   script/install-niri-session              build (release) and install for this user
+#   script/install-niri-session --uninstall  remove everything it installed
+#   script/install-niri-session --dest DIR   install into DIR as if it were $HOME, and
+#                                            skip systemctl and the build (for checking)
+#
+# Installs (all under $HOME):
+#   ~/.local/bin/zee, zee-niri-session
+#   ~/.local/share/zee/niri.kdl          zee's niri defaults (replaced on every install)
+#   ~/.config/zee/niri.kdl               your settings for this session; includes the
+#                                        defaults. Created once, never overwritten
+#   ~/.config/systemd/user/zee-niri.service, zee-niri-shell.service, zee-niri-polkit.service
+# The display manager only reads session files from system directories, so the
+# last step, which needs root, is printed for you to run:
+#   /usr/share/wayland-sessions/zee-niri.desktop
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+dest="$HOME"; uninstall=0; dry=0
+while (( $# )); do
+    case "$1" in
+        --uninstall) uninstall=1 ;;
+        --dest) dest="$2"; dry=1; shift ;;
+        *) echo "usage: $0 [--uninstall] [--dest DIR]" >&2; exit 2 ;;
+    esac
+    shift
+done
+
+bin="$dest/.local/bin"
+share="$dest/.local/share/zee"
+config="$dest/.config/zee"
+units="$dest/.config/systemd/user"
+UNITS=(zee-niri.service zee-niri-shell.service zee-niri-polkit.service)
+session_file=/usr/share/wayland-sessions/zee-niri.desktop
+systemctl_user() { (( dry )) || systemctl --user "$@"; }
+
+if (( uninstall )); then
+    for unit in "${UNITS[@]}"; do rm -f "$units/$unit"; done
+    rm -f "$bin/zee-niri-session" "$share/niri.kdl"
+    # zee itself stays while the "Plasma (zee)" session (script/install-session) needs it.
+    [[ -f "$units/zee.service" ]] || rm -f "$bin/zee"
+    rmdir "$share" 2>/dev/null || true
+    systemctl_user daemon-reload
+    echo "Removed. Your settings stay in $config/niri.kdl; delete them if you like."
+    echo "If you installed the session entry, also run:"
+    echo "  sudo rm $session_file"
+    exit 0
+fi
+
+if (( ! dry )); then
+    cargo build --release -p zee
+fi
+mkdir -p "$bin" "$share" "$config" "$units"
+if [[ -f target/release/zee ]]; then
+    install -m755 target/release/zee "$bin/zee"
+elif (( ! dry )); then
+    echo "target/release/zee is missing" >&2; exit 1
+fi
+install -m755 niri/session/zee-niri-session "$bin/"
+for unit in "${UNITS[@]}"; do install -m644 "niri/session/$unit" "$units/"; done
+# Paths are the real home's even with --dest: niri reads them in the session.
+sed "s|@BINDIR@|$HOME/.local/bin|g" niri/session/niri.kdl.in >"$share/niri.kdl"
+if [[ ! -e "$config/niri.kdl" ]]; then
+    sed "s|@SHARE@|$HOME/.local/share/zee|g" niri/session/config.kdl >"$config/niri.kdl"
+fi
+if command -v niri >/dev/null && (( ! dry )); then
+    niri validate --config "$config/niri.kdl" >/dev/null 2>&1 ||
+        { echo "niri rejects $config/niri.kdl:" >&2; niri validate --config "$config/niri.kdl" >&2; exit 1; }
+fi
+systemctl_user daemon-reload
+
+entry=$(sed "s|@BINDIR@|$HOME/.local/bin|g" niri/session/zee-niri.desktop.in)
+if (( dry )); then
+    printf '%s\n' "$entry" >"$dest/zee-niri.desktop"
+    echo "Installed into $dest (no build, no systemctl)."
+    exit 0
+fi
+echo "Installed for $USER. To add \"Zee (niri)\" to the login screen, run:"
+echo "  sudo install -m644 /dev/stdin $session_file <<'EOF'"
+printf '%s\n' "$entry"
+echo "EOF"
+echo "Then log out and pick \"Zee (niri)\". Logs: journalctl --user -u zee-niri -u zee-niri-shell -b"

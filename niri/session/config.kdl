@@ -1,0 +1,11 @@
+// Your niri settings for the "Zee (niri)" session. Created once by
+// script/install-niri-session and never overwritten.
+//
+// zee's defaults come first (the include below; replaced on every install),
+// so anything here adds to them or overrides them: outputs, keyboard layout,
+// more bindings, window rules. Your plain "Niri" login keeps its own
+// ~/.config/niri/config.kdl; to share settings between the two, put them in a
+// file and include it from both.
+// Reference: https://yalter.github.io/niri/Configuration:-Introduction
+
+include "@SHARE@/niri.kdl"

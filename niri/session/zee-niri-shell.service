@@ -1,0 +1,18 @@
+# zee, the shell of the "Zee (niri)" session (plans/0005). Pulled in only by
+# zee-niri.service, so other sessions never start it.
+[Unit]
+Description=zee shell (Zee (niri) session)
+BindsTo=zee-niri.service
+After=zee-niri.service
+PartOf=graphical-session.target
+StartLimitIntervalSec=60s
+StartLimitBurst=3
+
+[Service]
+ExecStart=%h/.local/bin/zee
+Type=dbus
+BusName=io.github.paradigmpost.Zee
+# Always: zee never exits on purpose, so any exit is one to recover from.
+Restart=always
+Slice=session.slice
+TimeoutSec=40sec

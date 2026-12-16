@@ -1,0 +1,16 @@
+# niri for the "Zee (niri)" session (plans/0005), started by zee-niri-session.
+# niri.service with zee's config, pulling in zee and the helpers.
+[Unit]
+Description=niri for the Zee (niri) session
+BindsTo=graphical-session.target
+Before=graphical-session.target
+Wants=graphical-session-pre.target
+After=graphical-session-pre.target
+Wants=xdg-desktop-autostart.target
+Before=xdg-desktop-autostart.target
+Wants=zee-niri-shell.service zee-niri-polkit.service
+
+[Service]
+Slice=session.slice
+Type=notify
+ExecStart=/usr/bin/niri --session --config %h/.config/zee/niri.kdl

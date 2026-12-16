@@ -1,0 +1,15 @@
+# KDE's polkit agent (the password prompt for admin actions) in the "Zee (niri)"
+# session (plans/0005): it runs without Plasma. Plasma's own unit,
+# plasma-polkit-agent.service, isn't ordered after niri, so this copy is.
+[Unit]
+Description=KDE PolicyKit Authentication Agent (Zee (niri) session)
+BindsTo=zee-niri.service
+After=zee-niri.service
+PartOf=graphical-session.target
+
+[Service]
+ExecStart=/usr/lib/polkit-kde-authentication-agent-1
+BusName=org.kde.polkit-kde-authentication-agent-1
+Slice=background.slice
+TimeoutStopSec=5sec
+Restart=on-failure

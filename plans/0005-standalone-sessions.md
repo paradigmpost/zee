@@ -54,11 +54,18 @@ For comparison, not as dependencies:
 ## Order
 
 1. **Zee (niri)** first, in this order:
-   1. **The session** (what the login screen starts once you've logged in; not the login screen itself, which is SDDM's, `0007` §6): `niri/session/` with its own installer, next to `plasma/session/`: a session entry in `/usr/share/wayland-sessions/`, a systemd user target starting zee and the standalone helpers (polkit agent, portals, PowerDevil, Night Light), and niri `binds` for zee's commands (launcher, switcher, volume, brightness).
+   1. **The session** — built 2026-12-15, waiting on a real-login check (below). (What the login screen starts once you've logged in; not the login screen itself, which is SDDM's, `0007` §6): `niri/session/` with its own installer, next to `plasma/session/`: a session entry in `/usr/share/wayland-sessions/`, a systemd user target starting zee and the standalone helpers (polkit agent, portals, PowerDevil, Night Light), and niri `binds` for zee's commands (launcher, switcher, volume, brightness).
    2. **Lock, idle and sleep:** `zee-lock` (GPUI fork branch above), `org.freedesktop.ScreenSaver`, lock before sleep, screens off.
    3. **Brightness and its keys** through PowerDevil.
    4. **Theme sync** (`0007`), including the SDDM theme (`0007` §6).
    5. **Tray icons:** the SNI watcher, `0100`'s first piece.
+   Built for 1.1 (`niri/session/`, `script/install-niri-session`):
+   - `zee-niri-session` (what SDDM runs) is the systemd part of niri's `niri-session`, starting `zee-niri.service` instead of `niri.service`: niri with `--config ~/.config/zee/niri.kdl`, which pulls in `zee-niri-shell.service` (zee) and `zee-niri-polkit.service` (KDE's agent; Plasma's unit isn't ordered after niri). Nothing is enabled: only `zee-niri.service` starts them, so other sessions never do. The plain "Niri" login and `~/.config/niri/config.kdl` are untouched.
+   - niri config: zee's defaults (`niri.kdl.in`, derived from niri's default config: no waybar; launcher, switcher, volume and lock keys call `zee msg`; Mod+T through `xdg-terminal-exec`; focus ring in zee's colors; zee's wallpaper as the overview backdrop) are installed to `~/.local/share/zee/niri.kdl` and replaced on every install. `~/.config/zee/niri.kdl` is the user's, created once: it includes the defaults and adds or overrides.
+   - Portals: niri's own `niri-portals.conf` (GNOME, GTK) applies, since niri sets `XDG_CURRENT_DESKTOP=niri`. Night Light is zee's (gamma, `backend-niri`), so no helper for it.
+   - Not yet: PowerDevil (with lock, 1.2: without a locker, its idle suspend would leave the screen unlocked), brightness keys (1.3).
+   - Test: `tests/ui/niri-session.sh` validates the config and runs what each binding spawns. Nested niri doesn't apply bindings to the test's virtual keyboard, so the keys themselves are part of the real-login check.
+   - Real-login check: the session starts from SDDM, the panel comes up, Mod+D/Mod+Space, Alt+Tab (hold and release), the volume keys with the OSD, the polkit prompt (e.g. `pkexec true`), screen sharing in a browser, log out (power menu, and Mod+Shift+E), and that the plain "Niri" login still works.
 2. **Zee (KWin)**: reuses what (1) built. What's left is KWin-specific: starting KWin and its own dependencies, which mostly stay (lock screen, portal, kglobalaccel). Global shortcuts are still one config shared with Plasma, so `zee-session-kwin take`/`restore` stays.
 3. Decide the fate of "Plasma (zee)", and rename the logins: today's `Name=` only, keeping `zee-plasma.desktop` so display managers remember the last session.
 

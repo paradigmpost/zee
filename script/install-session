@@ -44,7 +44,9 @@ if (( uninstall )); then
         [[ -x "$bin/$helper" ]] && (( ! dry )) && "$bin/$helper" restore || true
     done
     systemctl_user disable zee.service 2>/dev/null || true
-    rm -f "$bin/zee" "$bin/zee-session" "$bin/zee-session-kwin" "$share/zee-kwin.js" "$share/zee-kwin-restore.js" \
+    # zee itself stays while the "Zee (niri)" session (script/install-niri-session) needs it.
+    [[ -f "$units/zee-niri.service" ]] || rm -f "$bin/zee"
+    rm -f "$bin/zee-session" "$bin/zee-session-kwin" "$share/zee-kwin.js" "$share/zee-kwin-restore.js" \
         "$bin/zee-session-shortcuts" "$share/zee-shortcuts.js" \
         "$units/zee.service" "$units/plasma-plasmashell.service.d/zee.conf"
     rm -rf "$share/theme" "$shell"

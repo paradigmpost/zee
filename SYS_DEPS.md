@@ -31,6 +31,20 @@ For `script/install-session` (`plasma/session/`). zee replaces only plasmashell,
 | `kscreenlocker` | required (a `kwin` dependency) | Locks the screen and shows zee's lock screen (plan 0001 §2). |
 | `kde-gtk-config` | optional | Carries Plasma's settings to GTK apps: icon theme, fonts, cursor, title-bar button layout, GTK theme. Without it GTK apps keep GNOME's defaults (plan 0003). zee's GTK colors don't depend on it (next section). |
 
+### The "Zee (niri)" session
+
+For `script/install-niri-session` (`niri/session/`): niri with zee as the shell, no Plasma (plan 0005).
+
+| Package | Needed | Why |
+|---|---|---|
+| `niri` (26.04+) | required | The compositor; its `niri.desktop` session isn't used, but `niri-shutdown.target` and `niri-portals.conf` are. |
+| `polkit-kde-agent` | required | The password prompt for admin actions (`zee-niri-polkit.service`); runs without Plasma. |
+| `xdg-desktop-portal-gnome`, `xdg-desktop-portal-gtk` | required | The portals `niri-portals.conf` picks: screen sharing, file pickers, settings. |
+| `gnome-keyring` | optional | The secrets portal `niri-portals.conf` names. |
+| `xdg-terminal-exec` | optional | Mod+T opens the user's terminal through it (also the launcher's terminal apps, above). |
+| `xwayland-satellite` | optional | X11 apps: niri starts it when an X11 app needs it. |
+| `playerctl` | optional | The media keys (play, pause, next) until zee has its own (plan 0100). |
+
 ### Toolkit themes
 
 For `script/install-toolkit-themes` (`themes/`): zee's look for apps zee doesn't draw. Usable in any session.

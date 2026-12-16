@@ -1,0 +1,39 @@
+#!/bin/sh
+# zee-niri-session: the "Zee (niri)" session (plans/0005): niri with zee as the
+# shell, no Plasma. The display manager runs this (zee-niri.desktop).
+#
+# The systemd part of niri's own niri-session, starting zee-niri.service (niri
+# with zee's config, which brings up zee and the helpers) instead of
+# niri.service. The plain "Niri" login is unchanged.
+
+# A login shell first, as niri-session does, so the profile's environment
+# (PATH, …) reaches the session.
+if [ -n "$SHELL" ] && grep -q "$SHELL" /etc/shells &&
+   ! (echo "$SHELL" | grep -q "false") && ! (echo "$SHELL" | grep -q "nologin"); then
+    if [ "$1" != '-l' ]; then
+        exec bash -c "exec -l '$SHELL' -c '$0 -l $*'"
+    else
+        shift
+    fi
+fi
+
+for unit in niri.service zee-niri.service; do
+    if systemctl --user -q is-active "$unit"; then
+        echo "A niri session is already running ($unit)." >&2
+        exit 1
+    fi
+done
+
+systemctl --user reset-failed
+# The login manager's environment, for niri and everything it starts.
+systemctl --user import-environment
+if command -v dbus-update-activation-environment >/dev/null 2>&1; then
+    dbus-update-activation-environment --all
+fi
+
+systemctl --user --wait start zee-niri.service
+
+# Stop graphical-session.target and what's bound to it, then drop the
+# environment niri set, as niri-session does.
+systemctl --user start --job-mode=replace-irreversibly niri-shutdown.target
+systemctl --user unset-environment WAYLAND_DISPLAY DISPLAY XDG_SESSION_TYPE XDG_CURRENT_DESKTOP NIRI_SOCKET
