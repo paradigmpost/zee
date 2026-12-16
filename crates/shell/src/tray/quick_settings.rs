@@ -156,7 +156,7 @@ fn main_menu(
                 handle.rebuild(true, window, cx);
             } else {
                 handle.close(window, cx);
-                power::run(action);
+                power::run(action, cx);
             }
         })
     })
@@ -179,7 +179,7 @@ fn confirmation(
             let handle = handle.clone();
             move |window, cx| {
                 handle.close(window, cx);
-                power::run(action);
+                power::run(action, cx);
             }
         })
         .entry("Cancel", None, {

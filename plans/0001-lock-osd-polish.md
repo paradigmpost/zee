@@ -46,7 +46,7 @@ Planned 2026-12-14 (KWin part superseded by the above):
 
 Decided 2026-12-14, after Phase 0 found that KWin 6.8 doesn't offer `ext-session-lock-v1`:
 - **KWin:** a **QML lock screen** for KWin's own locker (`kscreenlocker`), shipped as the lock-screen part of a Plasma look-and-feel package (`contents/lockscreen/LockScreen.qml`), the same package as `0003` §2's color scheme and decoration, themed from the token export. KWin keeps the locking, authentication (PAM) and multi-monitor coverage; we only supply the visuals.
-- **niri:** GPUI on `ext-session-lock-v1`. Patch it into our GPUI fork and try to get it merged upstream (`0110`). Authentication via PAM is on us here. Now part of `0005` ("Decided", 2026-12-15): `zee-lock`, its own process, built on the fork's `zee-lock-screen` branch.
+- **niri:** GPUI on `ext-session-lock-v1`. Patch it into our GPUI fork and try to get it merged upstream (`0110`). Authentication via PAM is on us here. Now part of `0005` ("Decided", 2026-12-15): built 2026-12-16 as `zee lock-screen` (`crates/shell/src/lock/`) on the fork's `zee-lock-screen` branch; details in `0005` 1.2.
 - Keep the two looking alike: same layout, same tokens. The lock screen is a per-compositor plug-in point, like the overview.
 
 ## 3. OSDs and media keys — done (2026-12-15), except checks in a real session
@@ -80,11 +80,11 @@ Left for later (with `0500` settings):
 ## 5. Power menu — done (2026-12-15)
 
 `crates/shell/src/power.rs`, in the gear menu (`tray/quick_settings.rs`) below Night Light: Lock Screen, Suspend, Log Out…, Restart…, Shut Down…. Also `zee msg lock|suspend|log-out|restart|shut-down` for key bindings (no confirmation: bindings are deliberate).
-- **Routes**, chosen from what's running, so it works on every login (`0005`): with ksmserver (`org.kde.Shutdown`, "Plasma (zee)") log out/restart/shut down go through it, so apps are asked to close and the session is saved; without it, logging out quits niri (`niri msg action quit`) or ends the logind session, and restart/shut down go to logind. Lock (`Session.Lock`) and suspend always go to logind; kscreenlocker locks on logind's signal.
+- **Routes**, chosen from what's running, so it works on every login (`0005`): with ksmserver (`org.kde.Shutdown`, "Plasma (zee)") log out/restart/shut down go through it, so apps are asked to close and the session is saved; without it, logging out quits niri (`niri msg action quit`) or ends the logind session, and restart/shut down go to logind. Lock goes to logind on KWin (`Session.Lock`; kscreenlocker locks on its signal) and to zee's locker on niri; suspend always goes to logind.
 - **Asking first:** the three that end the session rebuild the menu in place into "Restart now?" with the action selected (Enter again confirms) and Cancel below.
 - **Safety:** `script/nested` sets `ZEE_POWER_DRY_RUN`, which only logs `power: would <action> via <route>`. Nested sessions share the real system bus: without it a click would act on this machine.
 - **Test:** `tests/ui/power.sh`: every command and its route on both compositors; the menu's confirm, cancel and confirm again on KWin (keyboard).
-- **Not yet:** a real session's Lock and Suspend (check by hand after install); on niri, Lock needs zee's own lock screen (`0005`), so logind's signal locks nothing yet.
+- **Not yet:** a real session's Lock and Suspend (check by hand after install); on niri, Lock goes to zee's own locker (`0005` 1.2).
 
 ## 6. Settings and polish
 

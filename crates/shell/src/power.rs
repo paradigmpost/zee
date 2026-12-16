@@ -6,8 +6,9 @@
 //!   are asked to close and the session is saved, as from Plasma's own menu.
 //! - Without it, logging out ends the compositor's session (niri) or the
 //!   logind session, and restart and shut down go to logind.
-//! - Lock and suspend always go to logind; KWin's screen locker (and, later,
-//!   zee's own on niri) locks on logind's `Lock` signal.
+//! - Lock: on KWin, logind, whose `Lock` signal kscreenlocker follows; on
+//!   niri, zee's own locker (`screensaver.rs`), which follows that signal too.
+//! - Suspend always goes to logind.
 //!
 //! `ZEE_POWER_DRY_RUN` set (as `script/nested` does): only log what would
 //! happen. Nested sessions share the real system bus, so a click there would
@@ -76,12 +77,19 @@ impl fmt::Display for Action {
 /// These act at once: they're for key bindings, which are deliberate.
 pub fn init(cx: &mut App) {
     for action in Action::ALL {
-        commands::register(action.command(), move |_| run(action), cx);
+        commands::register(action.command(), move |cx| run(action, cx), cx);
     }
 }
 
 /// Does `action`, off the UI thread (logind may wait on polkit).
-pub fn run(action: Action) {
+pub fn run(action: Action, cx: &mut App) {
+    if action == Action::Lock && crate::screensaver::available(cx) {
+        // zee's own locker (niri). It only touches this compositor, so
+        // nested tests lock for real (tests/ui/lock.sh).
+        log::info!("power: lock via zee");
+        crate::screensaver::lock("power", cx);
+        return;
+    }
     if std::env::var_os("ZEE_POWER_DRY_RUN").is_some() {
         // Stable format: tests/ui/power.sh matches on it.
         log::info!("power: would {action} via {}", route(action));

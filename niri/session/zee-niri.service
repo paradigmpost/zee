@@ -8,7 +8,7 @@ Wants=graphical-session-pre.target
 After=graphical-session-pre.target
 Wants=xdg-desktop-autostart.target
 Before=xdg-desktop-autostart.target
-Wants=zee-niri-shell.service zee-niri-polkit.service
+Wants=zee-niri-shell.service zee-niri-polkit.service zee-niri-powerdevil.service
 
 [Service]
 Slice=session.slice

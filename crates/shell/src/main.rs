@@ -3,6 +3,8 @@
 //!   zee                 run the shell
 //!   zee msg <command>   run a command in the running shell (commands.rs)
 //!   zee export-theme DIR  write zee's look as tokens for non-GPUI parts (theme_export.rs)
+//!   zee lock-screen [--preview]  lock the session (niri; lock/mod.rs), or
+//!                       show the lock screen in a window without locking
 
 mod app_icons;
 mod audio;
@@ -11,11 +13,13 @@ mod commands;
 mod compositor;
 mod icons;
 mod launcher;
+mod lock;
 mod notifications;
 mod osd;
 mod panel;
 mod popover;
 mod power;
+mod screensaver;
 mod splash;
 mod switcher;
 mod text_input;
@@ -59,8 +63,10 @@ fn main() {
             }
             return;
         }
+        ["lock-screen"] => std::process::exit(lock::run(false)),
+        ["lock-screen", "--preview"] => std::process::exit(lock::run(true)),
         _ => {
-            eprintln!("usage: zee [msg <command> | export-theme DIR]");
+            eprintln!("usage: zee [msg <command> | export-theme DIR | lock-screen [--preview]]");
             std::process::exit(2);
         }
     }
@@ -82,6 +88,7 @@ fn main() {
             text_input::init(cx);
             launcher::init(cx);
             notifications::init(cx);
+            screensaver::init(cx);
             power::init(cx);
             osd::init(cx);
             audio::init(cx);

@@ -1,0 +1,4 @@
+#%PAM-1.0
+# zee's lock screen on niri (`zee lock-screen`, plans/0005): asks for the
+# login password, as swaylock's does. Installed as /etc/pam.d/zee-lock.
+auth include login

@@ -39,7 +39,8 @@ nested_home="$(pwd)/target/nested-home/$compositor-$$"
 # Homes of runs that were killed (no EXIT trap): their process is gone.
 for stale in "$(pwd)"/target/nested-home/*-*; do
     [[ -d "$stale" ]] || continue
-    kill -0 "${stale##*-}" 2>/dev/null || rm -rf "$stale"
+    # Best effort: a service the run left behind may still be writing there.
+    kill -0 "${stale##*-}" 2>/dev/null || rm -rf "$stale" 2>/dev/null || true
 done
 rm -rf "$nested_home"
 mkdir -p "$nested_home"/{config,data,state,cache}
@@ -63,6 +64,10 @@ export XDG_CACHE_HOME="$nested_home/cache"
 export ZEE_POWER_DRY_RUN=1
 # Likewise the real PipeWire: zee's volume keys use a fake device here.
 export ZEE_AUDIO_FAKE=1
+# And the real PAM: zee's lock screen never asks it in here (a wrong password
+# would count against this machine's account in pam_faillock). It takes
+# ZEE_LOCK_TEST_PASSWORD if a test gives one, and otherwise nothing unlocks it.
+export ZEE_LOCK_NO_PAM=1
 trap 'rm -rf "$nested_home"' EXIT
 
 # Quote the command for the compositor's own "run this" argument.

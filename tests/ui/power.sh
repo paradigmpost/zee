@@ -6,7 +6,10 @@ step commands
 # No ksmserver in the nested session: niri ends its own session; everything
 # else goes to logind.
 logout_route=logind; [[ $COMPOSITOR == niri ]] && logout_route=niri
-zee_msg lock;      expect 'power: would lock via logind'
+# niri locks with zee's own locker, for real: tests/ui/lock.sh.
+if [[ $COMPOSITOR == kwin ]]; then
+    zee_msg lock;  expect 'power: would lock via logind'
+fi
 zee_msg suspend;   expect 'power: would suspend via logind'
 zee_msg log-out;   expect "power: would log-out via $logout_route"
 zee_msg restart;   expect 'power: would restart via logind'

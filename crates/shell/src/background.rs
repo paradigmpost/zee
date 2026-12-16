@@ -144,6 +144,11 @@ impl Render for Background {
     }
 }
 
+/// The wallpaper image for an output of `size` (pixels), if one is configured.
+pub fn wallpaper_for(size: (f32, f32)) -> Option<PathBuf> {
+    resolve(&configured_wallpaper()?, size)
+}
+
 /// The configured wallpaper: a file or a package directory, not yet resolved.
 fn configured_wallpaper() -> Option<PathBuf> {
     if let Some(path) = std::env::var_os("ZEE_WALLPAPER").filter(|path| !path.is_empty()) {

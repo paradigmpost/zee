@@ -39,6 +39,8 @@ For `script/install-niri-session` (`niri/session/`): niri with zee as the shell,
 |---|---|---|
 | `niri` (26.04+) | required | The compositor; its `niri.desktop` session isn't used, but `niri-shutdown.target` and `niri-portals.conf` are. |
 | `polkit-kde-agent` | required | The password prompt for admin actions (`zee-niri-polkit.service`); runs without Plasma. |
+| `powerdevil` | required | Idle dimming, locking and suspend, lid and power buttons, brightness (`zee-niri-powerdevil.service`); runs without Plasma, and locks through zee's `org.freedesktop.ScreenSaver`. |
+| `pam` | required | The lock screen's password check (`/etc/pam.d/zee-lock`, printed by the installer). Part of `base`. |
 | `xdg-desktop-portal-gnome`, `xdg-desktop-portal-gtk` | required | The portals `niri-portals.conf` picks: screen sharing, file pickers, settings. |
 | `gnome-keyring` | optional | The secrets portal `niri-portals.conf` names. |
 | `xdg-terminal-exec` | optional | Mod+T opens the user's terminal through it (also the launcher's terminal apps, above). |
@@ -70,6 +72,7 @@ All required.
 | `git` | Git dependencies (our Zed and GPUI forks); `.cargo/config.toml` fetches with the git CLI. |
 | `freetype2`, `fontconfig` | Linked by `font-kit` at build time. |
 | `libxkbcommon`, `wayland` | Headers and pkg-config files (shipped in the runtime packages on Arch). |
+| `pam`, `clang-libs` | `pam-client` (the niri lock screen) generates its libpam bindings with bindgen, which loads libclang. |
 
 ## Development and testing
 

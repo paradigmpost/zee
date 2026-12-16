@@ -6,7 +6,7 @@ use theme::{ThemeSettingsProvider, UiDensity};
 const UI_FONT: &str = ".ZedSans";
 const UI_FONT_FAMILY: &str = "IBM Plex Sans";
 const UI_FONT_SIZE: f32 = 14.;
-const MONO_FONT_FAMILY: &str = "Lilex";
+pub const MONO_FONT_FAMILY: &str = "Lilex";
 const MONO_FONT_SIZE: f32 = 14.;
 
 /// The fonts zee uses, by their real family names: for `theme_export`.

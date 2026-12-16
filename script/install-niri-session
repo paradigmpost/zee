@@ -13,10 +13,12 @@
 #   ~/.local/share/zee/niri.kdl          zee's niri defaults (replaced on every install)
 #   ~/.config/zee/niri.kdl               your settings for this session; includes the
 #                                        defaults. Created once, never overwritten
-#   ~/.config/systemd/user/zee-niri.service, zee-niri-shell.service, zee-niri-polkit.service
-# The display manager only reads session files from system directories, so the
-# last step, which needs root, is printed for you to run:
-#   /usr/share/wayland-sessions/zee-niri.desktop
+#   ~/.config/systemd/user/zee-niri.service, zee-niri-shell.service,
+#     zee-niri-polkit.service, zee-niri-powerdevil.service
+# Two files go in system directories, so those steps, which need root, are
+# printed for you to run:
+#   /usr/share/wayland-sessions/zee-niri.desktop  the display manager only reads these
+#   /etc/pam.d/zee-lock                            the lock screen's password check
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -34,8 +36,9 @@ bin="$dest/.local/bin"
 share="$dest/.local/share/zee"
 config="$dest/.config/zee"
 units="$dest/.config/systemd/user"
-UNITS=(zee-niri.service zee-niri-shell.service zee-niri-polkit.service)
+UNITS=(zee-niri.service zee-niri-shell.service zee-niri-polkit.service zee-niri-powerdevil.service)
 session_file=/usr/share/wayland-sessions/zee-niri.desktop
+pam_file=/etc/pam.d/zee-lock
 systemctl_user() { (( dry )) || systemctl --user "$@"; }
 
 if (( uninstall )); then
@@ -46,8 +49,8 @@ if (( uninstall )); then
     rmdir "$share" 2>/dev/null || true
     systemctl_user daemon-reload
     echo "Removed. Your settings stay in $config/niri.kdl; delete them if you like."
-    echo "If you installed the session entry, also run:"
-    echo "  sudo rm $session_file"
+    echo "If you installed the session entry and the lock screen's PAM file, also run:"
+    echo "  sudo rm $session_file $pam_file"
     exit 0
 fi
 
@@ -79,8 +82,15 @@ if (( dry )); then
     echo "Installed into $dest (no build, no systemctl)."
     exit 0
 fi
-echo "Installed for $USER. To add \"Zee (niri)\" to the login screen, run:"
-echo "  sudo install -m644 /dev/stdin $session_file <<'EOF'"
-printf '%s\n' "$entry"
-echo "EOF"
+echo "Installed for $USER."
+if [[ "$(cat "$session_file" 2>/dev/null)" != "$entry" ]]; then
+    echo "To add \"Zee (niri)\" to the login screen, run:"
+    echo "  sudo install -m644 /dev/stdin $session_file <<'EOF'"
+    printf '%s\n' "$entry"
+    echo "EOF"
+fi
+if ! cmp -s niri/session/zee-lock.pam "$pam_file"; then
+    echo "For the lock screen's password check, run:"
+    echo "  sudo install -m644 $(pwd)/niri/session/zee-lock.pam $pam_file"
+fi
 echo "Then log out and pick \"Zee (niri)\". Logs: journalctl --user -u zee-niri -u zee-niri-shell -b"

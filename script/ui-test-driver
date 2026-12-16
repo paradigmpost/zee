@@ -135,6 +135,14 @@ run_scenario() {
         exit $failed
     )
     local scenario_failed=$?
+    # zee's lock screen outlives zee by design: one left running would keep
+    # the session locked and take the next scenarios' typing.
+    if pkill -f "^$BIN/zee lock-screen"; then
+        if (( scenario_failed != 3 )); then
+            echo "FAIL $name: left the screen locked (zee lock-screen still running)" >>"$results"
+            scenario_failed=1
+        fi
+    fi
     if (( scenario_failed == 3 )); then
         kill $zee 2>/dev/null; wait $zee 2>/dev/null
         return

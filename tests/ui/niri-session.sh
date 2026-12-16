@@ -5,6 +5,7 @@
 # spells it; the keys themselves, and the session's systemd units, are
 # checked on a real login.
 requires niri
+# zee-env: ZEE_LOCK_TEST_PASSWORD=hunter2
 
 # Runs what the binding for key $1 spawns, from the rendered config.
 run_binding() {
@@ -54,3 +55,7 @@ expect 'switcher committed'
 step lock
 run_binding Super+Alt+L
 expect 'command: lock'
+expect 'lock: locked'
+expect 'lock: prompt'
+type_text hunter2; key 28
+expect 'screensaver: unlocked'
