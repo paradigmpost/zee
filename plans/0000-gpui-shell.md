@@ -5,11 +5,13 @@ Written: 2026-12-14
 Follow-on plans:
 - [`0001`](0001-lock-osd-polish.md) lock screen/OSDs/desktop/polish (next),
 - [`0003`](0003-title-bars.md) title bars: hidden when maximized, then a Zed look for KWin and GTK,
-- [`0004`](0004-shell-leftovers.md) small leftovers (activation tokens, closing windows, CI, accessibility),
 - [`0005`](0005-standalone-sessions.md) logins without Plasma, [`0006`](0006-shell-surfaces-in-window-search.md) window search, [`0007`](0007-theme-sync.md) theme sync,
 - [`0100`](0100-system-tray.md) tray,
 - [`0110`](0110-upstreaming.md) upstreaming,
+- [`0140`](0140-shell-leftovers.md) small leftovers (activation tokens, closing windows, CI, accessibility),
+- [`0150`](0150-sddm-theme.md) SDDM login screen theme,
 - [`0200`](0200-extra-tray-applets.md) more applets,
+- [`0250`](0250-packaging.md) packaging,
 - [`0300`](0300-notifications.md) notifications,
 - [`0400`](0400-kwin-qml-alt-tab.md) QML Alt-Tab (unaccepted),
 - [`0500`](0500-settings.md) settings,
@@ -134,7 +136,7 @@ Every shell surface is a **wlr-layer-shell** surface, which GPUI supports upstre
 The shell core talks only to a `CompositorBackend` trait. Minimum surface area:
 
 - outputs: list, add/remove, scale
-- toplevels: list, title, app_id, focused, output, workspace; activate, close (close isn't built yet: `0004`)
+- toplevels: list, title, app_id, focused, output, workspace; activate, close (close isn't built yet: `0140`)
 - workspaces: list per output, active; activate
 - events: a stream of the changes above
 
@@ -187,7 +189,7 @@ Window and workspace data can use a **second Wayland connection** (`smithay-clie
 - `LICENSE-GPL` (full GPLv3 text) at the repo root.
 - Each crate has a `LICENSE-GPL` symlink to the root copy, and `license = "GPL-3.0-or-later"` in its `Cargo.toml` (set once in `[workspace.package]`, inherited with `license.workspace = true`). Set `publish = false`.
 - A **Licensing** section in `README.md`, modeled on Zed's: the license statement, then how third-party license compliance works and what to do when the check fails.
-- **`cargo-about`** for third-party notices. Keep an allow-list of accepted SPDX licenses plus per-crate clarifications in `script/licenses/zee-licenses.toml`, and a template that generates the notices file. Run it in CI so a dependency with an unaccepted or unknown license fails the build. There's no CI yet: `0004`.
+- **`cargo-about`** for third-party notices. Keep an allow-list of accepted SPDX licenses plus per-crate clarifications in `script/licenses/zee-licenses.toml`, and a template that generates the notices file. Run it in CI so a dependency with an unaccepted or unknown license fails the build. There's no CI yet: `0140`.
 - Assets that aren't code (icons, theme JSONs) keep their own licenses. Record them next to the asset (as Zed does with `assets/themes/LICENSES`) and in the README.
 
 ### 3.5 System services
@@ -351,7 +353,7 @@ Also confirmed: Zed's `[patch.crates-io]` entries for `calloop`, `async-process`
   - Query field: `crates/shell/src/text_input.rs`, adapted from GPUI's `examples/input.rs` (Apache-2.0). It goes through GPUI's platform input handler, so input methods (text-input-v3) work.
   - Desktop entries: own parser (`desktop_entry.rs`); `$XDG_DATA_HOME` then `$XDG_DATA_DIRS`, recursive, `-`-joined IDs, earlier IDs shadow later ones (hidden ones too), `NoDisplay`/`Hidden`/`OnlyShowIn`/`NotShowIn`/`TryExec`, localized `Name`/`GenericName`/`Comment`/`Keywords`. Scanned at startup and again on every open.
   - Ranking (`rank.rs`): `nucleo-matcher` (MPL-2.0) on name, generic name, keywords and program name (name weighs most), plus bonuses when the query starts the field or one of its words; launches (in memory) scale the score up to +30% and order the empty query, most recent first.
-  - Launching (`exec.rs`): Exec quoting and field codes per the spec; `Path=`; `Terminal=true` through `xdg-terminal-exec` if installed (else logged, not launched); own process group, null stdio, a thread reaps it. Each app then moves into its own systemd scope, `app-zee-<app id>-<pid>.scope`, through the user manager's `StartTransientUnit` (as GNOME Shell and Plasma do): apps live outside zee's cgroup, so restarting zee's unit doesn't kill them, and resource use is per app. Where there's no systemd on the session bus (nested test sessions) it logs `app scope: … none` and the app runs as a plain child. `cargo test -p zee scope -- --ignored` checks it against the real user manager with a short `sleep`. Not yet: xdg-activation tokens (`0004`).
+  - Launching (`exec.rs`): Exec quoting and field codes per the spec; `Path=`; `Terminal=true` through `xdg-terminal-exec` if installed (else logged, not launched); own process group, null stdio, a thread reaps it. Each app then moves into its own systemd scope, `app-zee-<app id>-<pid>.scope`, through the user manager's `StartTransientUnit` (as GNOME Shell and Plasma do): apps live outside zee's cgroup, so restarting zee's unit doesn't kill them, and resource use is per app. Where there's no systemd on the session bus (nested test sessions) it logs `app scope: … none` and the app runs as a plain child. `cargo test -p zee scope -- --ignored` checks it against the real user manager with a short `sleep`. Not yet: xdg-activation tokens (`0140`).
   - App icons (`app_icons.rs`, `freedesktop-icons` crate): the theme comes from `kdeglobals` `[Icons] Theme`, else `breeze` under KDE, else GTK's setting, else hicolor; then `/usr/share/pixmaps`. `Icon=` may also be an absolute path. Entry icons resolve on the background scan; the window list and Alt-Tab find a window's icon by app id (desktop file ID, `StartupWMClass`, else the app id as an icon name). GPUI draws SVG, gzipped SVGZ and raster images; XPM is skipped.
   - Binding a key (zee grabs none, §4). **niri:** `binds { Mod+Space { spawn "zee" "msg" "launcher"; } }`. **KWin:** System Settings → Keyboard → Shortcuts → Add New → Command or Script, command `zee msg launcher`, then assign e.g. Meta+Space (kglobalaccel stores it in `kglobalshortcutsrc`). The session-integration step should ship this binding instead of asking users to make it.
 - **Window list:** a panel dropdown to switch between open windows (most recently focused first; `Snapshot::windows_by_recency`). **Built:** the focused window's title is a button (chevron; "Windows" when nothing is focused) that opens a left-aligned popover (`popover::Anchor` with `Align::Left`) holding a persistent `ui::ContextMenu`, rebuilt live from the compositor snapshot (`crates/shell/src/window_list.rs`). Rows: focused window checked, app id muted, minimized windows dimmed and noted, windows on an inactive workspace noted with its name; `skip_taskbar` windows left out. Choosing sends `FocusWindow`; KWin switches desktop and unminimizes by itself. Tested in `tests/ui/window-list.sh` (KWin only until Phase 3).
@@ -381,7 +383,7 @@ Moved to [`0800-overview-animations.md`](0800-overview-animations.md).
 ## 7. Open questions
 
 - Contribute fixes and session-lock (needed for niri only) to upstream GPUI vs. carry patches: see `0110`.
-- Accessibility: GPUI's AccessKit status on Linux, and whether niri's and KWin's screen-reader support covers layer-shell surfaces. Moved to `0004`.
+- Accessibility: GPUI's AccessKit status on Linux, and whether niri's and KWin's screen-reader support covers layer-shell surfaces. Moved to `0140`.
 
 Resolved:
 - How much of Plasma to keep: all of it except plasmashell (2026-12-15, Phase 1 session integration). **Reopened** the same day by `0005`: logins without Plasma, "Zee (niri)" then "Zee (KWin)"; "Plasma (zee)" stays meanwhile.

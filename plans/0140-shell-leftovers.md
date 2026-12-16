@@ -1,6 +1,6 @@
-# 0004 — Small leftovers from the first shell plan
+# 0140 — Small leftovers from the first shell plan
 
-Status: **open; none of these block anything.** Collected from `0000-gpui-shell.md` when it was closed (2026-12-15). Take each item when it's needed, or when there's an afternoon for it.
+Status: **open; none of these block anything.** Collected from `0000-gpui-shell.md` when it was closed (2026-12-15); renumbered from `0004` on 2026-12-16 so `00xx` closes with standalone sessions and CI lands before packaging (`0250`). Take each item when it's needed, or when there's an afternoon for it.
 
 ## Launch with an activation token
 
