@@ -130,10 +130,25 @@ fn converse(
         };
     }
 
+    // PAM starts only once there's an answer. A conversation cut short (the
+    // locker quitting or crashing while PAM waits) counts as a failure in
+    // pam_faillock: three crashes once locked the account (2026-12-16).
+    events
+        .send_blocking(Event::Prompt {
+            text: "Password: ".into(),
+            secret: true,
+        })
+        .map_err(|_| "cancelled".to_string())?;
+    let first = answers
+        .recv_blocking()
+        .map_err(|_| "cancelled".to_string())?;
+    // Pressing Enter was the deliberate act, even if PAM asks nothing.
+    *prompted = true;
     let conversation = Conversation {
         events: events.clone(),
         answers: answers.clone(),
-        prompted: false,
+        pending: Some(first),
+        prompted: true,
         last_error: None,
     };
     let service = pam_service();
@@ -142,7 +157,7 @@ fn converse(
     let mut context = pam_client::Context::new(service, Some(user), conversation)
         .map_err(|err| format!("PAM: {err}"))?;
     let result = context.authenticate(Flag::empty());
-    *prompted = context.conversation().prompted;
+    *prompted = *prompted || context.conversation().prompted;
     if let Err(err) = result {
         // PAM's own explanation (e.g. faillock's) beats a generic one.
         return Err(context
@@ -173,6 +188,8 @@ fn converse(
 struct Conversation {
     events: Sender<Event>,
     answers: Receiver<String>,
+    /// The answer typed before PAM started.
+    pending: Option<String>,
     prompted: bool,
     last_error: Option<String>,
 }
@@ -180,6 +197,10 @@ struct Conversation {
 impl Conversation {
     fn ask(&mut self, prompt: &CStr, secret: bool) -> Result<CString, ErrorCode> {
         self.prompted = true;
+        // PAM's first password prompt takes what was already typed.
+        if secret && let Some(answer) = self.pending.take() {
+            return CString::new(answer).map_err(|_| ErrorCode::CONV_ERR);
+        }
         self.events
             .send_blocking(Event::Prompt {
                 text: prompt.to_string_lossy().into_owned(),
