@@ -37,11 +37,11 @@ For `script/install-niri-session` (`niri/session/`): niri with zee as the shell,
 
 | Package | Needed | Why |
 |---|---|---|
-| `niri` (26.04+) | required | The compositor; its `niri.desktop` session isn't used, but `niri-shutdown.target` and `niri-portals.conf` are. |
+| `niri` (26.04+) | required | The compositor; its `niri.desktop` session isn't used, but `niri-shutdown.target` is. |
 | `polkit-kde-agent` | required | The password prompt for admin actions (`zee-niri-polkit.service`); runs without Plasma. |
-| `powerdevil` | required | Idle dimming, locking and suspend, lid and power buttons, brightness (`zee-niri-powerdevil.service`); runs without Plasma, and locks through zee's `org.freedesktop.ScreenSaver`. |
+| `powerdevil` | required | Idle dimming and suspend, lid and power buttons, brightness (`zee-niri-powerdevil.service`); runs without Plasma (idle/sleep locking is handled by zee). |
 | `pam` | required | The lock screen's password check (`/etc/pam.d/zee-lock`, printed by the installer). Part of `base`. |
-| `xdg-desktop-portal-gnome`, `xdg-desktop-portal-gtk` | required | The portals `niri-portals.conf` picks: screen sharing, file pickers, settings. |
+| `xdg-desktop-portal-gnome`, `xdg-desktop-portal-gtk` | required | The portals `zee-portals.conf` picks: screen sharing, file pickers, settings. |
 | `plasma-integration` | optional | Qt apps follow the KDE settings (colors, icons, fonts, dark or light): the session sets `QT_QPA_PLATFORMTHEME=kde` (plan 0007). Without it they keep Qt's plain look. |
 | `gnome-keyring` | optional | The secrets portal `niri-portals.conf` names. |
 | `xdg-terminal-exec` | optional | Mod+T opens the user's terminal through it (also the launcher's terminal apps, above). |

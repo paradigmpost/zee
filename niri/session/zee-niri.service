@@ -14,3 +14,8 @@ Wants=zee-niri-shell.service zee-niri-polkit.service zee-niri-powerdevil.service
 Slice=session.slice
 Type=notify
 ExecStart=/usr/bin/niri --session --config %h/.config/zee/niri.kdl
+# niri --session overwrites XDG_CURRENT_DESKTOP with "niri" and imports it
+# before sending READY=1. Restore "zee:niri" before graphical-session.target
+# and xdg-desktop-portal start so zee-portals.conf applies to this session only.
+ExecStartPost=/usr/bin/systemctl --user set-environment XDG_CURRENT_DESKTOP=zee:niri
+ExecStartPost=-/usr/bin/dbus-update-activation-environment XDG_CURRENT_DESKTOP=zee:niri

@@ -4,6 +4,6 @@ Exec=@BINDIR@/zee-niri-session
 # Not zee-niri-session in ~/.local/bin: the greeter runs as its own user and
 # cannot read a private home, so it would hide the entry.
 TryExec=/usr/bin/niri
-DesktopNames=niri
+DesktopNames=zee;niri
 Name=Zee (niri)
 Comment=niri with zee as the shell

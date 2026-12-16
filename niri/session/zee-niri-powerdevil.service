@@ -1,8 +1,8 @@
 # PowerDevil (idle dimming and suspend, lid and power buttons, brightness,
 # battery warnings) in the "Zee (niri)" session (plans/0005 "Decided"): it runs
-# without Plasma. It locks through org.freedesktop.ScreenSaver, which zee
-# serves on niri. Plasma's own unit, plasma-powerdevil.service, isn't ordered
-# after niri, so this copy is. Its settings are Plasma's (~/.config/powerdevilrc).
+# without Plasma. Idle and pre-sleep locking are handled by zee (niri owns
+# org.freedesktop.ScreenSaver). Plasma's own unit, plasma-powerdevil.service,
+# isn't ordered after niri, so this copy is. Its settings are Plasma's (~/.config/powerdevilrc).
 [Unit]
 Description=Powerdevil (Zee (niri) session)
 BindsTo=zee-niri.service

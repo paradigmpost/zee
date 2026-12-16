@@ -9,11 +9,17 @@
 // - the launcher (Mod+D, and Mod+Space as in zee's KWin session), the window
 //   switcher (Alt+Tab), volume keys and screen lock call zee's commands;
 // - the terminal is the user's (xdg-terminal-exec), not alacritty;
-// - focus ring in zee's colors (theme tokens borderFocused, borderVariant;
-//   plans/0007 may generate these);
+// - drop shadows instead of the focus ring;
+// - XDG_CURRENT_DESKTOP="zee:niri" so portals pick zee-portals.conf (plans/0007);
 // - zee's background and panel (layer namespaces "desktop" and "dock") stay
 //   put in the overview.
 // Reference: https://yalter.github.io/niri/Configuration:-Introduction
+
+// Keep zee:niri on apps niri spawns (niri --session resets XDG_CURRENT_DESKTOP
+// to "niri"; zee-niri.service restores it for systemd and D-Bus).
+environment {
+    XDG_CURRENT_DESKTOP "zee:niri"
+}
 
 input {
     keyboard {
@@ -41,18 +47,18 @@ layout {
     }
     default-column-width { proportion 0.5; }
     focus-ring {
-        width 2
-        active-color "#6088eb"
-        inactive-color "#3b3d45"
+        off
     }
     border {
         off
     }
     shadow {
+        on
         softness 30
         spread 5
         offset x=0 y=5
-        color "#0007"
+        color "#00000099"
+        inactive-color "#00000044"
     }
 }
 

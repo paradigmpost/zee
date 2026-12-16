@@ -13,6 +13,7 @@
 #   ~/.local/share/zee/niri.kdl          zee's niri defaults (replaced on every install)
 #   ~/.config/zee/niri.kdl               your settings for this session; includes the
 #                                        defaults. Created once, never overwritten
+#   ~/.config/xdg-desktop-portal/zee-portals.conf  portal choices for Zee (niri) only
 #   ~/.config/systemd/user/zee-niri.service, zee-niri-shell.service,
 #     zee-niri-polkit.service, zee-niri-powerdevil.service
 # Two files go in system directories, so those steps, which need root, are
@@ -35,6 +36,7 @@ done
 bin="$dest/.local/bin"
 share="$dest/.local/share/zee"
 config="$dest/.config/zee"
+portals="$dest/.config/xdg-desktop-portal"
 units="$dest/.config/systemd/user"
 UNITS=(zee-niri.service zee-niri-shell.service zee-niri-polkit.service zee-niri-powerdevil.service)
 session_file=/usr/share/wayland-sessions/zee-niri.desktop
@@ -43,10 +45,10 @@ systemctl_user() { (( dry )) || systemctl --user "$@"; }
 
 if (( uninstall )); then
     for unit in "${UNITS[@]}"; do rm -f "$units/$unit"; done
-    rm -f "$bin/zee-niri-session" "$share/niri.kdl"
+    rm -f "$bin/zee-niri-session" "$share/niri.kdl" "$portals/zee-portals.conf"
     # zee itself stays while the "Plasma (zee)" session (script/install-session) needs it.
     [[ -f "$units/zee.service" ]] || rm -f "$bin/zee"
-    rmdir "$share" 2>/dev/null || true
+    rmdir "$share" "$portals" 2>/dev/null || true
     systemctl_user daemon-reload
     echo "Removed. Your settings stay in $config/niri.kdl; delete them if you like."
     echo "If you installed the session entry and the lock screen's PAM file, also run:"
@@ -57,13 +59,14 @@ fi
 if (( ! dry )); then
     cargo build --release -p zee
 fi
-mkdir -p "$bin" "$share" "$config" "$units"
+mkdir -p "$bin" "$share" "$config" "$portals" "$units"
 if [[ -f target/release/zee ]]; then
     install -m755 target/release/zee "$bin/zee"
 elif (( ! dry )); then
     echo "target/release/zee is missing" >&2; exit 1
 fi
 install -m755 niri/session/zee-niri-session "$bin/"
+install -m644 niri/session/zee-portals.conf "$portals/"
 for unit in "${UNITS[@]}"; do install -m644 "niri/session/$unit" "$units/"; done
 # Paths are the real home's even with --dest: niri reads them in the session.
 sed "s|@BINDIR@|$HOME/.local/bin|g" niri/session/niri.kdl.in >"$share/niri.kdl"
