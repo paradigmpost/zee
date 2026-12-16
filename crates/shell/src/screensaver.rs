@@ -21,8 +21,12 @@
 
 use std::{
     io::{BufRead as _, BufReader},
+    path::PathBuf,
     process::{Command, Stdio},
-    sync::{Arc, Mutex},
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicBool, Ordering},
+    },
     time::{Duration, Instant},
 };
 
@@ -63,6 +67,8 @@ struct Shared {
 
 struct Locker {
     state: State,
+    /// Shared with the DPMS idle thread so it uses the shorter locked timeout.
+    locked: Arc<AtomicBool>,
     events: async_channel::Sender<Event>,
     shared: Arc<Mutex<Shared>>,
     restarts: Vec<Instant>,
@@ -91,12 +97,20 @@ pub fn init(cx: &mut App) {
     }
     let (events, incoming) = async_channel::unbounded();
     let shared = Arc::new(Mutex::new(Shared::default()));
+    let locked = Arc::new(AtomicBool::new(false));
 
     let idle_events = events.clone();
     if let Err(err) = crate::idle::start(move || {
         idle_events.send_blocking(Event::Lock("idle")).ok();
     }) {
         log::error!("screensaver: no idle lock: {err:#}");
+    }
+    let dpms_locked = locked.clone();
+    if let Err(err) = crate::idle::start_dpms(
+        move || dpms_locked.load(Ordering::Relaxed),
+        power_off_monitors,
+    ) {
+        log::error!("screensaver: no idle screen-off: {err:#}");
     }
     // Nested tests share this machine's system bus: leave its logind alone.
     let logind = if std::env::var_os("ZEE_POWER_DRY_RUN").is_some() {
@@ -113,6 +127,7 @@ pub fn init(cx: &mut App) {
 
     cx.set_global(Locker {
         state: State::Unlocked,
+        locked,
         events,
         shared,
         restarts: Vec::new(),
@@ -204,6 +219,7 @@ impl Locker {
         } else {
             State::Unlocked
         };
+        self.locked.store(locked, Ordering::Relaxed);
         if !locked {
             self.locker_input = None;
         }
@@ -220,7 +236,7 @@ impl Locker {
 /// Starts `zee lock-screen`; a thread reports its `locked` line and its exit.
 /// Returns its stdin.
 fn spawn_locker(events: async_channel::Sender<Event>) -> Result<std::process::ChildStdin> {
-    let exe = std::env::current_exe().context("finding zee's executable")?;
+    let exe = locker_executable()?;
     let mut child = Command::new(exe)
         .arg("lock-screen")
         .stdin(Stdio::piped())
@@ -375,5 +391,64 @@ fn take_sleep_inhibitor(bus: &zbus::blocking::Connection, shared: &Mutex<Shared>
     match fd {
         Ok(fd) => shared.lock().unwrap().sleep_inhibitor = Some(fd),
         Err(err) => log::warn!("screensaver: no sleep inhibitor: {err}"),
+    }
+}
+
+/// Powers off monitors through niri (PowerDevil's DPMS needs KWin's
+/// `org_kde_kwin_dpms`). Moving the pointer or pressing a key wakes them.
+fn power_off_monitors() {
+    if std::env::var_os("ZEE_POWER_DRY_RUN").is_some() {
+        log::info!("screensaver: would power off monitors");
+        return;
+    }
+    log::info!("screensaver: powering off monitors");
+    match Command::new("niri")
+        .args(["msg", "action", "power-off-monitors"])
+        .status()
+    {
+        Ok(status) if status.success() => {}
+        Ok(status) => log::error!("screensaver: niri msg action power-off-monitors: {status}"),
+        Err(err) => log::error!("screensaver: running niri msg: {err}"),
+    }
+}
+
+/// Path to `zee` for spawning `zee lock-screen`.
+///
+/// On Linux, replacing the binary on disk (e.g. `script/install-niri-session`
+/// while zee is running) makes `/proc/self/exe` end in ` (deleted)`. Strip that
+/// suffix when the replacement path exists so locking still works without
+/// restarting the shell first.
+fn locker_executable() -> Result<PathBuf> {
+    let exe = std::env::current_exe().context("finding zee's executable")?;
+    Ok(resolve_deleted_exe(exe))
+}
+
+fn resolve_deleted_exe(exe: PathBuf) -> PathBuf {
+    if exe.exists() {
+        return exe;
+    }
+    if let Some(original) = exe.to_str().and_then(|s| s.strip_suffix(" (deleted)")) {
+        let replaced = PathBuf::from(original);
+        if replaced.exists() {
+            return replaced;
+        }
+    }
+    exe
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn resolves_replaced_binary_path() {
+        let dir = std::env::temp_dir().join(format!("zee-exe-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let bin = dir.join("zee");
+        std::fs::write(&bin, b"").unwrap();
+        let deleted = PathBuf::from(format!("{} (deleted)", bin.display()));
+        assert_eq!(resolve_deleted_exe(deleted), bin);
+        assert_eq!(resolve_deleted_exe(bin.clone()), bin);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

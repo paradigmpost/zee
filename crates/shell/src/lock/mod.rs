@@ -34,7 +34,7 @@ use std::{
 
 use gpui::{
     Animation, AnimationExt as _, App, Context, DisplayEvent, DisplayId, Entity, FocusHandle,
-    Focusable, FontWeight, KeyBinding, ObjectFit, Render, SharedString, Window,
+    Focusable, FontWeight, KeyBinding, ObjectFit, QuitMode, Render, SharedString, Window,
     WindowBackgroundAppearance, WindowBounds, WindowHandle, WindowKind, WindowOptions, actions,
     img, session_lock::SessionLockState,
 };
@@ -62,31 +62,44 @@ pub fn run(preview: bool) -> i32 {
         return 1;
     };
 
-    application()
-        .with_assets(Icons::default())
-        .run(move |cx: &mut App| {
-            theme::init(theme::LoadThemes::JustBase, cx);
-            theme::set_theme_settings_provider(Box::new(ShellThemeSettings::new()), cx);
-            text_input::init(cx);
-            cx.bind_keys([
-                KeyBinding::new("enter", Submit, Some(KEY_CONTEXT)),
-                KeyBinding::new("escape", Clear, Some(KEY_CONTEXT)),
-            ]);
+    let app = application().with_assets(Icons::default());
+    // A locker must outlive its windows: when every display disconnects
+    // (monitor sleep/DPMS, VT switch), its lock surfaces close while the
+    // compositor keeps the session locked; new ones open when a display returns.
+    let app = if preview {
+        app
+    } else {
+        app.with_quit_mode(QuitMode::Explicit)
+    };
+    app.run(move |cx: &mut App| {
+        theme::init(theme::LoadThemes::JustBase, cx);
+        theme::set_theme_settings_provider(Box::new(ShellThemeSettings::new()), cx);
+        text_input::init(cx);
+        cx.bind_keys([
+            KeyBinding::new("enter", Submit, Some(KEY_CONTEXT)),
+            KeyBinding::new("escape", Clear, Some(KEY_CONTEXT)),
+        ]);
 
-            let state = cx.new(|cx| LockState::new(user, cx));
-            for display in cx.displays() {
-                LockState::open(&state, display.id(), cx);
-            }
-            cx.observe_displays({
-                let state = state.clone();
-                move |event, cx| match event {
-                    DisplayEvent::Added(id) => LockState::open(&state, id, cx),
-                    DisplayEvent::Removed(id) => LockState::close(&state, id, cx),
-                    _ => {}
+        let state = cx.new(|cx| LockState::new(user, cx));
+        for display in cx.displays() {
+            LockState::open(&state, display.id(), cx);
+        }
+        cx.observe_displays({
+            let state = state.clone();
+            move |event, cx| match event {
+                DisplayEvent::Added(id) => {
+                    log::info!("lock: display {id:?} added");
+                    LockState::open(&state, id, cx);
                 }
-            })
-            .detach();
-        });
+                DisplayEvent::Removed(id) => {
+                    log::info!("lock: display {id:?} removed");
+                    LockState::close(&state, id, cx);
+                }
+                _ => {}
+            }
+        })
+        .detach();
+    });
     EXIT_CODE.load(Ordering::SeqCst)
 }
 
@@ -115,6 +128,8 @@ struct LockState {
     message: Option<(SharedString, bool)>,
     /// Bumped on each failure: restarts the card's shake.
     failures: usize,
+    /// Whether the current PAM prompt hides input (passwords yes, OTPs no).
+    masked: bool,
     lock: SessionLockState,
     windows: Vec<(DisplayId, WindowHandle<LockView>)>,
 }
@@ -195,6 +210,7 @@ impl LockState {
             phase: Phase::Waiting,
             message: None,
             failures: 0,
+            masked: true,
             lock: SessionLockState::Pending,
             windows: Vec::new(),
         }
@@ -205,8 +221,23 @@ impl LockState {
             return;
         };
         let preview = PREVIEW.load(Ordering::SeqCst);
-        if preview && !state.read(cx).windows.is_empty() {
-            return;
+        {
+            let current = state.read(cx);
+            if preview && !current.windows.is_empty() {
+                return;
+            }
+            if current.windows.iter().any(|(d, _)| *d == id) {
+                return;
+            }
+            if current.phase == Phase::Unlocked && current.lock != SessionLockState::Locked {
+                return;
+            }
+        }
+        if state.read(cx).wallpaper.is_none() {
+            let size = display.bounds().size;
+            let wallpaper =
+                crate::background::wallpaper_for((f32::from(size.width), f32::from(size.height)));
+            state.update(cx, |state, _| state.wallpaper = wallpaper);
         }
         let options = WindowOptions {
             titlebar: None,
@@ -237,11 +268,21 @@ impl LockState {
         cx.spawn(async move |cx| {
             let opened = open.await;
             cx.update(|cx| match opened {
-                Ok(handle) => state.update(cx, |state, _| state.windows.push((id, handle))),
+                Ok(handle) => state.update(cx, |state, cx| {
+                    state.windows.push((id, handle));
+                    // Unlocked (e.g. via logind) while no display was attached:
+                    // release the session lock now that we have a window handle.
+                    if state.phase == Phase::Unlocked {
+                        state.finish_unlock(cx);
+                    }
+                }),
                 Err(err) => {
                     log::error!("lock: can't lock display {id:?}: {err:#}");
-                    // Without a lock window there's no lock at all.
-                    if state.read(cx).windows.is_empty() {
+                    // Without a lock window or an active lock there's nothing
+                    // holding the session; if already locked, stay alive for
+                    // the next display.
+                    let current = state.read(cx);
+                    if current.windows.is_empty() && current.lock != SessionLockState::Locked {
                         cx.quit();
                     }
                 }
@@ -300,6 +341,7 @@ impl LockState {
             auth::Event::Prompt { text, secret } => {
                 log::info!("lock: prompt");
                 self.phase = Phase::Prompt;
+                self.masked = secret;
                 // A one-time code shows as typed; a password doesn't.
                 for (_, handle) in &self.windows {
                     handle
@@ -367,6 +409,16 @@ impl LockState {
         }
         self.phase = Phase::Unlocked;
         log::info!("lock: unlocked");
+        if self.windows.is_empty() && self.lock == SessionLockState::Locked {
+            // Stay alive until a display returns so we can call unlock_session()
+            // instead of exiting while the compositor still holds the lock.
+            log::info!("lock: no displays attached; will unlock when one connects");
+            return;
+        }
+        self.finish_unlock(cx);
+    }
+
+    fn finish_unlock(&mut self, cx: &mut Context<Self>) {
         if let Some((_, handle)) = self.windows.first() {
             handle
                 .update(cx, |_, window, _| window.unlock_session())
@@ -392,7 +444,11 @@ struct LockView {
 impl LockView {
     fn new(state: Entity<LockState>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         cx.observe(&state, |_, _, cx| cx.notify()).detach();
-        let input = cx.new(|cx| TextInput::new("Password", cx).masked());
+        let masked = state.read(cx).masked;
+        let input = cx.new(|cx| {
+            let input = TextInput::new("Password", cx);
+            if masked { input.masked() } else { input }
+        });
         // Typing clears a shown error.
         cx.subscribe(&input, |this, input, _: &text_input::Changed, cx| {
             // Not the field being emptied after a failure.
