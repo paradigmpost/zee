@@ -12,11 +12,35 @@ cd "$(dirname "$0")/.."
 
 # The nested compositors are windows on the real desktop. If the screen locks
 # or powers down, nested niri stops getting frames and everything in it stalls
-# (2026-12-15). Hold an inhibitor for the length of the run.
+# (2026-12-15). Hold both a logind inhibitor (systemd-inhibit) and a session-bus
+# ScreenSaver inhibitor (niri serves org.freedesktop.ScreenSaver itself and
+# ignores logind's idle inhibitor, so zee's idle lock/DPMS would otherwise fire).
 if [[ -z "${ZEE_UI_TEST_INHIBITED:-}" ]] && command -v systemd-inhibit >/dev/null; then
     export ZEE_UI_TEST_INHIBITED=1
     exec systemd-inhibit --what=idle:sleep --who="zee script/ui-test" \
         --why="Nested compositors need the screen on" --mode=block "$0" "$@"
+fi
+screensaver_inhibit_pid=
+if [[ -n "${DBUS_SESSION_BUS_ADDRESS:-}${XDG_RUNTIME_DIR:-}" ]] && command -v python3 >/dev/null; then
+    python3 -c '
+import signal, sys
+from gi.repository import Gio, GLib
+bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+for path in ("/org/freedesktop/ScreenSaver", "/ScreenSaver"):
+    try:
+        bus.call_sync(
+            "org.freedesktop.ScreenSaver", path, "org.freedesktop.ScreenSaver", "Inhibit",
+            GLib.Variant("(ss)", ("zee script/ui-test", "Nested compositors need the screen on")),
+            GLib.VariantType("(u)"), Gio.DBusCallFlags.NONE, 2000, None,
+        )
+        break
+    except Exception:
+        pass
+signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+signal.pause()
+' 2>/dev/null &
+    screensaver_inhibit_pid=$!
+    trap '[[ -n "$screensaver_inhibit_pid" ]] && kill "$screensaver_inhibit_pid" 2>/dev/null || true' EXIT
 fi
 session_locked() {
     [[ "$(loginctl show-session "${XDG_SESSION_ID:-}" -p LockedHint --value 2>/dev/null)" == yes ]]
