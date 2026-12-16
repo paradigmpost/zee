@@ -46,7 +46,7 @@ Planned 2026-12-14 (KWin part superseded by the above):
 
 Decided 2026-12-14, after Phase 0 found that KWin 6.8 doesn't offer `ext-session-lock-v1`:
 - **KWin:** a **QML lock screen** for KWin's own locker (`kscreenlocker`), shipped as the lock-screen part of a Plasma look-and-feel package (`contents/lockscreen/LockScreen.qml`), the same package as `0003` §2's color scheme and decoration, themed from the token export. KWin keeps the locking, authentication (PAM) and multi-monitor coverage; we only supply the visuals.
-- **niri:** GPUI on `ext-session-lock-v1`. Patch it into our GPUI fork and try to get it merged upstream (`0110`). Authentication via PAM is on us here.
+- **niri:** GPUI on `ext-session-lock-v1`. Patch it into our GPUI fork and try to get it merged upstream (`0110`). Authentication via PAM is on us here. Now part of `0005` ("Decided", 2026-12-15): `zee-lock`, its own process, built on the fork's `zee-lock-screen` branch.
 - Keep the two looking alike: same layout, same tokens. The lock screen is a per-compositor plug-in point, like the overview.
 
 ## 3. OSDs and media keys — done (2026-12-15), except checks in a real session

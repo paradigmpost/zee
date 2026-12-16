@@ -6,6 +6,7 @@ Follow-on plans:
 - [`0001`](0001-lock-osd-polish.md) lock screen/OSDs/desktop/polish (next),
 - [`0003`](0003-title-bars.md) title bars: hidden when maximized, then a Zed look for KWin and GTK,
 - [`0004`](0004-shell-leftovers.md) small leftovers (activation tokens, closing windows, CI, accessibility),
+- [`0005`](0005-standalone-sessions.md) logins without Plasma, [`0006`](0006-shell-surfaces-in-window-search.md) window search, [`0007`](0007-theme-sync.md) theme sync,
 - [`0100`](0100-system-tray.md) tray,
 - [`0110`](0110-upstreaming.md) upstreaming,
 - [`0200`](0200-extra-tray-applets.md) more applets,

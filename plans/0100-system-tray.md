@@ -44,7 +44,7 @@ Legend: 🟢 portable (shared D-Bus or shared protocol) · 🟡 needs a per-comp
 - Output/input device picker, master volume and mute, per-application streams, mic mute. The volume OSD (`0001`) shares this service.
 
 ### 2.4 Brightness & color
-- **Screen brightness 🟢.** Internal panel: write through logind `org.freedesktop.login1.Session.SetBrightness` (no root needed), and read `/sys/class/backlight`. External monitors: DDC/CI (`ddcutil` / `libddcutil`), which is slow, so debounce it. Keyboard backlight: UPower `KbdBacklight`.
+- **Screen brightness 🟢.** ⚠ Superseded by `0005` (2026-12-15): PowerDevil handles brightness and its keys on every login; this applet only shows a slider over its `org.kde.ScreenBrightness` API. The notes below are for if zee ever does it itself. Internal panel: write through logind `org.freedesktop.login1.Session.SetBrightness` (no root needed), and read `/sys/class/backlight`. External monitors: DDC/CI (`ddcutil` / `libddcutil`), which is slow, so debounce it. Keyboard backlight: UPower `KbdBacklight`.
   - On KDE, PowerDevil also manages brightness (`org.kde.ScreenBrightness`). If PowerDevil stays in the session, either use its D-Bus API inside the KWin backend or make sure we don't fight it.
   - KWin 6.8 also advertises `kde_external_brightness_v1` (seen in Phase 0). It lets a client report external-monitor brightness to KWin, which applies it as part of its color pipeline (PowerDevil drives DDC/CI through it). ⚠ Read the protocol before choosing between it and direct DDC/CI on KWin. It's KWin-only, so it lives in `KwinBackend` behind the brightness capability.
 - **Night light ✅ (built 2026-12-15; Sam decided it's a required backend feature, not optional).**
@@ -66,7 +66,7 @@ Legend: 🟢 portable (shared D-Bus or shared protocol) · 🟡 needs a per-comp
   - Testing: nested compositors can't exercise either path (no gamma, and the nested KWin's Night Light only affects its own window). Night Light needs a real session.
 - **Theme switcher 🟢 (mostly).**
   - The shell's own theme: switch the Zed theme (light/dark pair).
-  - Apps: set the `org.freedesktop.appearance color-scheme` setting that the portal serves. How we set it depends on which portal backend runs: on KDE it reads `kdeglobals` (`plasma-apply-colorscheme`), and on GTK/GNOME portals it reads the gsettings `color-scheme`. Which portal runs on each login: `0005`.
+  - Apps (see `0007` §5): set the `org.freedesktop.appearance color-scheme` setting that the portal serves. How we set it depends on which portal backend runs: on KDE it reads `kdeglobals` (`plasma-apply-colorscheme`), and on GTK/GNOME portals it reads the gsettings `color-scheme`. Which portal runs on each login: `0005`.
   - Optional: drive Qt/GTK themes and the KWin decoration theme on KWin. That's KWin-only, so it goes behind a capability.
 
 ### 2.5 Easy Effects 🟢 ⚠
@@ -91,7 +91,7 @@ Legend: 🟢 portable (shared D-Bus or shared protocol) · 🟡 needs a per-comp
   1. a logind inhibitor (`org.freedesktop.login1.Manager.Inhibit("sleep:idle", …)`, held by keeping the fd open), and
   2. on KWin with PowerDevil, also `org.freedesktop.PowerManagement.Inhibit` (⚠ verify which one PowerDevil honors for its idle → dim/suspend timer), and/or
   3. a `zwp_idle_inhibit_manager_v1` inhibitor on one of our own surfaces. That's portable, but ⚠ verify that both compositors honor it on a **layer-shell** surface, since some only honor it on visible toplevels.
-- On niri, idle → lock/suspend is usually `swayidle`/`hypridle` (via `ext-idle-notify-v1`). They honor (1) and (3), not (2). We may end up running our own idle handling there (0000 already lists `ext-idle-notify-v1`).
+- On niri, idle → lock/suspend is usually `swayidle`/`hypridle` (via `ext-idle-notify-v1`). They honor (1) and (3), not (2). Decided in `0005` (2026-12-15): PowerDevil runs on niri too, so (2) applies there as well.
 - Show who else is inhibiting (logind `ListInhibitors`), like Plasma does.
 - Battery % / time remaining: not here; see `0200-extra-tray-applets.md`.
 

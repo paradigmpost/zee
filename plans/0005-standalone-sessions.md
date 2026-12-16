@@ -1,6 +1,6 @@
 # 0005 — Sessions without Plasma: "Zee (niri)" and "Zee (KWin)"
 
-Status: **direction decided, not started** (2026-12-15). Reopens `0000` §7's "How much of Plasma to keep: all of it except plasmashell".
+Status: **decided, starting with Zee (niri)** (2026-12-15; see "Decided" and "Order"). Reopens `0000` §7's "How much of Plasma to keep: all of it except plasmashell".
 Follows: [`0000-gpui-shell.md`](0000-gpui-shell.md). Sets the rules for [`0100-system-tray.md`](0100-system-tray.md) and [`0300-notifications.md`](0300-notifications.md), which come later by number but are partly built already (see "What this means for 0100 and 0300").
 
 ## Goal
@@ -16,10 +16,43 @@ What "without Plasma" means, precisely: zee doesn't **run** Plasma's session. KD
 - KWin itself links Plasma libraries (`libplasma`, `plasma-activities`) and kscreenlocker (checked: Arch `kwin` 6.8.3).
 - The KDE portal and PowerDevil need the `plasma-workspace` package installed (checked: Arch's dependencies), but not Plasma's session running.
 
+## Decided (2026-12-15)
+
+- **Lock screen on niri: GPUI**, on `ext-session-lock-v1`, looking like the KWin one (`0001` §2). Its own process (`zee-lock`), so a crash in the shell can't strand a locked screen.
+  - GPUI work happens on the fork's `zee-lock-screen` branch (`paradigmpost/gpui`), which Claude may push to freely; it merges into `zee-trunk` when it works. Upstreaming is `0110`.
+  - Passwords go through PAM with zee's own service file, `/etc/pam.d/zee-lock` (`auth include login`, like swaylock's), installed with `sudo` by the niri installer. Tests use a stand-in authenticator and never touch real PAM (`pam_faillock`).
+- **Power and brightness: PowerDevil on every login**, run standalone (`/usr/lib/org_kde_powerdevil`, its own systemd user unit). Well maintained, and writing our own is out of zee's scope; it can be replaced later. What it does and doesn't do on niri (checked 2026-12-15 in its 6.8.4 binaries):
+  - Works anywhere: idle detection (KIdleTime's Wayland plugin speaks `ext_idle_notifier_v1`, which niri and KWin have), dimming and brightness (backlight helper, DDC), suspend, lid and power buttons (logind), low-battery notifications (to zee), and its OSDs (to zee's `org.kde.osdService`, `0001` §3).
+  - Turning screens off uses libkscreen's `org_kde_kwin_dpms`, which niri lacks: on niri zee turns them off (`niri msg action power-off-monitors`) when PowerDevil asks or on its own idle timer. ⚠ Pick which once PowerDevil runs.
+  - Locking: PowerDevil calls `org.freedesktop.ScreenSaver.Lock`. KWin serves that interface; on niri zee serves it and starts `zee-lock`. Apps also call its `Inhibit` (videos); zee passes those to PowerDevil (`org.kde.Solid.PowerManagement.PolicyAgent.AddInhibition`).
+  - Brightness keys: PowerDevil registers them with kglobalaccel, which lives in KWin. On niri, niri `binds` call zee commands that call PowerDevil's `org.kde.ScreenBrightness` D-Bus API; the OSD comes back through zee's OSD service.
+  - Lock before sleep: KWin's locker does it on Plasma; on niri zee does (logind `PrepareForSleep`, with a delay inhibitor until the lock is up).
+  - ⚠ Check on a real niri login (not nested: it would dim and suspend this machine) that it runs without Plasma's session.
+- **Idle and brightness move here from `0100`** (§2.4, §3): they're session pieces, needed before tray applets. `0100` keeps the brightness slider UI.
+- **Theme sync** (GTK and Qt settings without kde-gtk-config and the Global Theme) is [`0007-theme-sync.md`](0007-theme-sync.md).
+- System files needing root (the session's `.desktop` in `/usr/share/wayland-sessions/`, `/etc/pam.d/zee-lock`): the installer prints the `sudo` commands, as `script/install-session` does.
+
+## Can't niri reuse the Plasma login or its lock screen?
+
+No (checked 2026-12-15):
+- **The login:** "Plasma (zee)" is `startplasma-wayland`, which always starts KWin, and Plasma's services lean on KWin for global shortcuts (kglobalaccel is inside KWin), locking, output configuration and the window list. A niri login is its own small session, reusing the parts of Plasma that run standalone (PowerDevil, the polkit agent).
+- **The lock screen:** kscreenlocker isn't a standalone locker. KWin does the locking itself (input, hiding the screen) and runs the greeter as its UI over a private channel; niri locks through `ext-session-lock-v1`, which the greeter doesn't speak. Reusing our QML would take a small Qt host program speaking `ext-session-lock-v1`, plus our own PAM: about as much work as GPUI, in C++. GPUI it is.
+
+## What niri users typically run
+
+For comparison, not as dependencies:
+- **Lock:** `swaylock` (niri's default config binds Super+Alt+L to it; checked in niri 26.04's built-in config); also `hyprlock`, `gtklock`, or the lock built into a full shell (DankMaterialShell, Noctalia). With `swayidle`/`hypridle` for idle → lock → screens off → suspend.
+- **Login screen:** any display manager; it isn't per-session. niri ships a session entry (`niri.desktop`, running `niri-session`, its systemd integration). Common: greetd with `tuigreet` or `regreet`, SDDM, GDM. This machine runs SDDM, which lists every installed session. A zee-styled SDDM theme is an idea in `0007`.
+
 ## Order
 
-1. **Zee (niri)** first. It forces zee to own most of the pieces Plasma provides today (table below), with no Plasma to fall back on. `niri/session/` with its own installer, next to `plasma/session/` (the tree's package layout).
-2. **Zee (KWin)**: reuses what (1) built. What's left is KWin-specific: starting KWin and its own dependencies, which mostly stay (lock screen, portal).
+1. **Zee (niri)** first, in this order:
+   1. **The login:** `niri/session/` with its own installer, next to `plasma/session/`: a session entry, a systemd user target starting zee and the standalone helpers (polkit agent, portals, PowerDevil, Night Light), and niri `binds` for zee's commands (launcher, switcher, volume, brightness).
+   2. **Lock, idle and sleep:** `zee-lock` (GPUI fork branch above), `org.freedesktop.ScreenSaver`, lock before sleep, screens off.
+   3. **Brightness and its keys** through PowerDevil.
+   4. **Theme sync** (`0007`).
+   5. **Tray icons:** the SNI watcher, `0100`'s first piece.
+2. **Zee (KWin)**: reuses what (1) built. What's left is KWin-specific: starting KWin and its own dependencies, which mostly stay (lock screen, portal, kglobalaccel). Global shortcuts are still one config shared with Plasma, so `zee-session-kwin take`/`restore` stays.
 3. Decide the fate of "Plasma (zee)", and rename the logins: today's `Name=` only, keeping `zee-plasma.desktop` so display managers remember the last session.
 
 Packaging (one package per `plasma/…` and `niri/…` folder, discussed 2026-12-15) waits until after (1), since that changes what each package holds.
@@ -34,23 +67,23 @@ From the systemd user units a Plasma 6 login starts (`/usr/lib/systemd/user/plas
 | Shell (`plasmashell`) | **zee** | zee | zee |
 | Login splash (`ksplash`) | Plasma; zee ends it (`splash.rs`) | none | none |
 | Compositor, global shortcuts | KWin (kglobalaccel is inside it) | niri (its own key bindings) | KWin |
-| Lock screen | kscreenlocker, inside KWin; zee's QML theme (`0001` §2) | Ours, GPUI on `ext-session-lock-v1` (needs the GPUI patch, `0000`) | **kscreenlocker stays**: KWin 6.8 has no `ext-session-lock-v1` (checked: not in `libkwin`); locking is built in. zee's QML lock screen (`0001` §2). **Checked 2026-12-15:** the greeter loads it from a Plasma *shell* package named by `PLASMA_DEFAULT_SHELL`, which KWin passes on; the package structure comes from libplasma (a KWin dependency), not plasma-workspace, so it needs no Plasma session. |
+| Lock screen | kscreenlocker, inside KWin; zee's QML theme (`0001` §2) | Ours: `zee-lock`, GPUI on `ext-session-lock-v1` ("Decided") | **kscreenlocker stays**: KWin 6.8 has no `ext-session-lock-v1` (checked: not in `libkwin`); locking is built in. zee's QML lock screen (`0001` §2). **Checked 2026-12-15:** the greeter loads it from a Plasma *shell* package named by `PLASMA_DEFAULT_SHELL`, which KWin passes on; the package structure comes from libplasma (a KWin dependency), not plasma-workspace, so it needs no Plasma session. |
 | Notifications server | **zee** (`0300`) | zee | zee |
 | Volume, and its keys (plasma-pa, inside plasmashell) | **zee** (`wpctl`, `0001` §3); the keys borrowed from plasma-pa's `kmix` shortcuts | zee; niri `binds` calling `zee msg volume-up` etc. | zee; with no `kmix` component, zee's KWin script takes the standard keys |
 | Tray-icon watcher (SNI, kded's `statusnotifierwatcher`) | Plasma (kded) | Ours (`0100`) | Ours, same code |
 | X11 tray icons (`xembedsniproxy`) | Plasma | Drop, or run it standalone | Same |
-| Power: idle → dim/suspend, lid, power buttons, battery actions (`powerdevil`) | Plasma | Ours, or a standalone idle daemon (e.g. `swayidle`); logind for lid and buttons | ⚠ Decide: PowerDevil standalone (needs plasma-workspace installed; check it runs without Plasma's session) or ours, as on niri |
-| Brightness, and its keys | PowerDevil; its OSD calls reach zee through Plasma's OSD service, which zee serves (`0001` §3) | Ours (`0100`) | Follows the power decision; with PowerDevil kept, the OSD already works |
+| Power: idle → dim/suspend, lid, power buttons, battery actions (`powerdevil`) | Plasma | **PowerDevil standalone** ("Decided"); zee adds screens off, `org.freedesktop.ScreenSaver` and lock before sleep | PowerDevil standalone; KWin covers screens off and locking |
+| Brightness, and its keys | PowerDevil; its OSD calls reach zee through Plasma's OSD service, which zee serves (`0001` §3) | PowerDevil; niri `binds` → zee commands → its D-Bus API | PowerDevil, keys through kglobalaccel as on Plasma |
 | Night Light schedule (`knighttimed`) | Plasma | Ours (`0100`, gamma control) | KWin's Night Light over D-Bus (`0100`); `knighttime` is standalone (checked), so keep it |
 | Polkit agent (`polkit-agent`) | Plasma | `polkit-kde-agent` standalone (checked: no Plasma dependency), later ours in GPUI (`0100` §2.6, LUKS) | Same |
 | Portals (`xdg-desktop-portal-kde`) | Plasma | niri's usual set (`xdg-desktop-portal-gnome` for screen casting, `-gtk` for the rest) | **Keep the KDE portal standalone**: screen sharing on KWin goes through it |
 | Wi-Fi passwords (NetworkManager secret agent, in kded / plasma-nm) | Plasma | Ours (`0200`) | Ours |
-| GTK settings sync (kded's `kde-gtk-config`) | Plasma: carries icon theme, fonts and button layout to GTK; colors and window buttons come from zee's GTK stylesheets (`themes/`, `0003` §2), which need no Plasma | Ours: zee writes the gsettings and `settings.ini` from its own settings; the stylesheets as on Plasma | Ours, same code; or run kded standalone (checked: `kded` and `kde-gtk-config` have no Plasma dependency) |
+| GTK settings sync (kded's `kde-gtk-config`) | Plasma: carries icon theme, fonts and button layout to GTK; colors and window buttons come from zee's GTK stylesheets (`themes/`, `0003` §2), which need no Plasma | Ours: `0007` | Ours, `0007` (running kded standalone would also work: checked, `kded` and `kde-gtk-config` have no Plasma dependency) |
 | App launcher (`krunner`) | zee's launcher; KRunner still installed | zee | zee |
 | Display layout | KWin (stores it itself in Plasma 6); System Settings to change it | niri's config; `0100` §2.7 | KWin; ⚠ a way to change it without System Settings (`0500`) |
 | Keyboard layout, accessibility (`kaccess`), activities (`kactivitymanagerd`), system stats, global menu, startup sound, KRunner's file search | Plasma | Drop unless something needs them | Same; `plasma-activities` stays a library for KWin |
 | Settings UI | System Settings | zee's settings (`0500`) | zee's settings; System Settings (standalone, checked) for what zee doesn't cover yet |
-| Picking the look | System Settings → Global Theme (`themes/`) | zee's theme setting, written to GTK and Qt (`kdeglobals`) directly | Same as niri; the Aurorae decoration and color scheme still apply, since KWin and Qt apps read them without Plasma |
+| Picking the look | System Settings → Global Theme (`themes/`) | The toolkit themes plus `0007`'s sync; later zee's theme setting (`0500`) | Same as niri (`0007`); the Aurorae decoration and color scheme still apply, since KWin and Qt apps read them without Plasma |
 
 ## What this means for 0100 and 0300
 
@@ -58,7 +91,7 @@ They're numbered after this plan but were written first, assuming Plasma stays u
 
 - **`0100`:** build each tray piece so it works with no Plasma underneath; on "Plasma (zee)" it may defer to Plasma's version (and must, where two can't run at once: Klipper vs clipboard history, PowerDevil vs our brightness). `0100` §4's "Session decision" bullet is answered by the table above. The SNI watcher is needed on both new logins, so it's no longer "niri only".
 - **`0300`:** zee is the notifications server on every login. The "only when it replaces plasmashell" condition only matters for "Plasma (zee)". Notifications from Plasma's own services (PowerDevil, kded) go away with them on the new logins; their replacements send through zee.
-- **`0003` §2:** the theme package keeps working without Plasma except for two things: the Global Theme package (a Plasma feature) and kde-gtk-config's sync. zee's theme setting replaces both on the new logins.
+- **`0003` §2:** the theme package keeps working without Plasma except for two things: the Global Theme package (a Plasma feature) and kde-gtk-config's sync. `0007` replaces both on the new logins.
 - **`0001`:** the niri lock screen is already planned as GPUI; the KWin one stays a QML theme, as decided there.
 
 ## Done when
