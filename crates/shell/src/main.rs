@@ -9,6 +9,7 @@
 mod app_icons;
 mod audio;
 mod background;
+mod brightness;
 mod commands;
 mod compositor;
 mod icons;
@@ -93,6 +94,7 @@ fn main() {
             power::init(cx);
             osd::init(cx);
             audio::init(cx);
+            brightness::init(cx);
 
             let panels = Panels::default();
             let backgrounds = background::Backgrounds::default();

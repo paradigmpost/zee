@@ -105,7 +105,12 @@ binds {
     XF86AudioPrev        allow-when-locked=true { spawn-sh "playerctl previous"; }
     XF86AudioNext        allow-when-locked=true { spawn-sh "playerctl next"; }
 
-    // Brightness keys: through PowerDevil, next (plans/0005, Order 1.3).
+    // Brightness keys: through PowerDevil (plans/0005, Order 1.3); the OSD
+    // comes back through zee's org.kde.osdService.
+    XF86MonBrightnessUp         allow-when-locked=true { spawn "@BINDIR@/zee" "msg" "brightness-up"; }
+    XF86MonBrightnessDown       allow-when-locked=true { spawn "@BINDIR@/zee" "msg" "brightness-down"; }
+    Shift+XF86MonBrightnessUp   allow-when-locked=true { spawn "@BINDIR@/zee" "msg" "brightness-up-small"; }
+    Shift+XF86MonBrightnessDown allow-when-locked=true { spawn "@BINDIR@/zee" "msg" "brightness-down-small"; }
 
     Mod+O repeat=false { toggle-overview; }
     Mod+Q repeat=false { close-window; }

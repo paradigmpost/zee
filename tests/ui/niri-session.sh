@@ -44,6 +44,16 @@ expect 'audio: volume=55% muted=true'
 run_binding XF86AudioMicMute
 expect 'command: mic-mute'
 
+step brightness
+run_binding XF86MonBrightnessUp
+expect 'command: brightness-up'
+run_binding XF86MonBrightnessDown
+expect 'command: brightness-down'
+run_binding Shift+XF86MonBrightnessUp
+expect 'command: brightness-up-small'
+run_binding Shift+XF86MonBrightnessDown
+expect 'command: brightness-down-small'
+
 step switcher
 window One; window Two
 input keydown 56 sleep 100
