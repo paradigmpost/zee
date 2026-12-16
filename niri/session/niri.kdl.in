@@ -29,6 +29,10 @@ input {
 
 layout {
     gaps 16
+    // Workspaces are see-through so zee's wallpaper (in the backdrop, below)
+    // shows behind them; it stays put while workspaces move (niri wiki,
+    // Overview → "Backdrop customization").
+    background-color "transparent"
     center-focused-column "never"
     preset-column-widths {
         proportion 0.33333
@@ -58,7 +62,8 @@ hotkey-overlay {
 
 screenshot-path "~/Pictures/Screenshots/Screenshot from %Y-%m-%d %H-%M-%S.png"
 
-// zee's wallpaper is the backdrop the overview zooms out over.
+// zee's wallpaper is the backdrop the overview zooms out over, and with the
+// transparent workspaces above, the desktop background too.
 layer-rule {
     match namespace="^desktop$"
     place-within-backdrop true
